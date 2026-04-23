@@ -1,0 +1,108 @@
+---
+title: "Solo mine Monero using MO-XMRig and monerod daemon"
+description: "Connect MO-XMRig directly to a Monero daemon via RPC to mine solo, keeping full block rewards without pool fees, using daemon mode config."
+---
+
+Solo mining connects MO-XMRig directly to a Monero node (or compatible coin daemon) instead of a pool. When your miner finds a block, the full block reward goes to your wallet. The tradeoff is that payouts are infrequent — finding a block on a single machine can take months or longer depending on your hash rate and current network difficulty.
+
+## Requirements
+
+- A running Monero daemon (`monerod`) with RPC access enabled, or a public node that allows RPC connections.
+- MO-XMRig built with HTTP support (enabled by default; requires `-DWITH_HTTP=ON` at compile time).
+- Your Monero wallet address.
+
+<Note>
+  You can point to a remote public node for convenience, but running your own local `monerod` node gives you full control and supports Monero network decentralization.
+</Note>
+
+## Configure daemon mining
+
+In your `config.json`, set `"daemon": true` in the pool object and point `"url"` to your node's RPC address and port (default `18081` for Monero mainnet):
+
+```json
+{
+    "pools": [
+        {
+            "url": "YOUR_NODE_IP:18081",
+            "algo": "rx/0",
+            "user": "YOUR_WALLET_ADDRESS",
+            "pass": "x",
+            "daemon": true,
+            "keepalive": true,
+            "tls": false
+        }
+    ]
+}
+```
+
+You can also pass the same settings on the command line:
+
+```bash
+xmrig -o YOUR_NODE_IP:18081 -a rx/0 -u YOUR_WALLET_ADDRESS --daemon
+```
+
+The example from `scripts/solo_mine_example.cmd` shows a complete invocation:
+
+```bash
+xmrig.exe -o YOUR_NODE_IP:18081 -a rx/0 -u 48edfHu7V9Z84YzzMa6fUueoELZ9ZRXq9VetWzYGzKt52XU5xvqgzYnDK9URnRoJMk1j8nLwEVsaSWJ4fhdUyZijBGUicoD --daemon
+```
+
+Replace `YOUR_NODE_IP` and the wallet address with your own values.
+
+## ZeroMQ support
+
+Starting with v6.14.0, MO-XMRig supports ZeroMQ (ZMQ) for solo mining. When your `monerod` is started with `--zmq-pub` enabled, the miner can subscribe to new block notifications over ZMQ instead of polling via RPC, reducing latency between a new block appearing on the network and your miner starting work on it.
+
+To enable ZMQ, configure your node to expose the ZMQ publisher and point the miner to the same node — no extra miner configuration is needed. The miner detects ZMQ availability automatically.
+
+## TLS for daemon connections
+
+If your node or public RPC endpoint supports TLS, enable it in the pool object:
+
+```json
+{
+    "pools": [
+        {
+            "url": "YOUR_NODE_IP:18082",
+            "daemon": true,
+            "tls": true,
+            "tls-fingerprint": null,
+            "user": "YOUR_WALLET_ADDRESS"
+        }
+    ]
+}
+```
+
+Set `"tls-fingerprint"` to the expected certificate fingerprint if you want to pin the connection.
+
+## Self-select stratum extension
+
+MO-XMRig supports the `self-select` stratum extension, which lets you construct block templates yourself (via your own daemon) while submitting shares through a pool. This gives you the privacy and control of solo mining while benefiting from the pool's share validation infrastructure:
+
+```json
+{
+    "pools": [
+        {
+            "url": "pool.example.com:3333",
+            "self-select": "YOUR_NODE_IP:18081",
+            "user": "YOUR_WALLET_ADDRESS"
+        }
+    ]
+}
+```
+
+## Supported coins for daemon mining
+
+| Coin | Algorithm | Notes |
+|------|-----------|-------|
+| Monero (XMR) | `rx/0` | Primary use case |
+| Wownero (WOW) | `rx/wow` | Includes miner signature support |
+| Zephyr (ZEPH) | `rx/0` | Solo mining with multiple outputs supported |
+
+<Warning>
+  Solo mining is statistically unpredictable. At typical home-miner hash rates on the Monero network, you may wait many months between block finds. Pool mining provides steady, proportional payouts. Choose solo mining only if you understand and accept this variance.
+</Warning>
+
+## Difficulty differences vs pool mining
+
+When solo mining, the difficulty of each job is set by the daemon to match the current network difficulty — typically much higher than pool shares. You will see very few accepted shares in your log compared to pool mining. This is normal; a single accepted share in daemon mode means your miner found a valid block.

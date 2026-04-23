@@ -1,80 +1,194 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with MO-XMRig: mine on MoneroOcean fast"
+description: "Download a pre-built MO-XMRig binary, set your wallet address in config.json, and start mining on MoneroOcean in under five minutes."
 ---
 
-## Get started in three steps
+MO-XMRig is pre-configured to mine on `gulf.moneroocean.stream`. The only change you need to make before running the miner is replacing the `YOUR_WALLET_ADDRESS` placeholder in `config.json` with your Monero wallet address.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Download the binary">
+    Go to the [MO-XMRig releases page](https://github.com/AevronLabs/MO-xmrig/releases) and download the archive for your operating system and architecture.
 
-### Step 1: Set up your local environment
+    | Platform | File to download |
+    | -------- | ---------------- |
+    | Windows x64 | `xmrig-*-win64.zip` |
+    | Linux x64 | `xmrig-*-linux-x64.tar.gz` |
+    | Linux x64 static | `xmrig-*-linux-static-x64.tar.gz` |
+    | macOS | `xmrig-*-macos-x64.tar.gz` |
+    | FreeBSD x64 | `xmrig-*-freebsd-static-x64.tar.gz` |
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    Extract the archive to a directory of your choice. It contains the `xmrig` executable and a `config.json` file.
+  </Step>
 
-### Step 2: Deploy your changes
+  <Step title="Edit config.json">
+    Open `config.json` in a text editor. Find the `pools` array and replace `YOUR_WALLET_ADDRESS` with your Monero wallet address. The pool URL is already set to `gulf.moneroocean.stream:10128`.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```json config.json
+    {
+        "api": {
+            "id": null,
+            "worker-id": null
+        },
+        "http": {
+            "enabled": false,
+            "host": "127.0.0.1",
+            "port": 0,
+            "access-token": null,
+            "restricted": true
+        },
+        "autosave": true,
+        "background": false,
+        "colors": true,
+        "title": true,
+        "randomx": {
+            "init": -1,
+            "init-avx2": 0,
+            "mode": "auto",
+            "1gb-pages": false,
+            "rdmsr": true,
+            "wrmsr": true,
+            "cache_qos": false,
+            "numa": true,
+            "scratchpad_prefetch_mode": 1
+        },
+        "cpu": {
+            "enabled": true,
+            "huge-pages": true,
+            "huge-pages-jit": false,
+            "hw-aes": null,
+            "priority": null,
+            "memory-pool": true,
+            "yield": true,
+            "max-threads-hint": 100,
+            "asm": true,
+            "argon2-impl": null,
+            "cn/0": false,
+            "cn-lite/0": false
+        },
+        "opencl": {
+            "enabled": false,
+            "cache": true,
+            "loader": null,
+            "platform": "AMD",
+            "adl": true,
+            "cn/0": false,
+            "cn-lite/0": false,
+            "panthera": false
+        },
+        "cuda": {
+            "enabled": false,
+            "loader": null,
+            "nvml": true,
+            "cn/0": false,
+            "cn-lite/0": false,
+            "panthera": false,
+            "astrobwt": false
+        },
+        "donate-level": 0,
+        "donate-over-proxy": 0,
+        "log-file": null,
+        "pools": [
+            {
+                "algo": null,
+                "coin": null,
+                "url": "gulf.moneroocean.stream:10128",
+                "user": "YOUR_WALLET_ADDRESS",
+                "pass": "x",
+                "rig-id": null,
+                "nicehash": false,
+                "keepalive": true,
+                "enabled": true,
+                "tls": false,
+                "tls-fingerprint": null,
+                "daemon": false,
+                "socks5": null,
+                "self-select": null,
+                "submit-to-origin": false
+            }
+        ],
+        "print-time": 60,
+        "health-print-time": 60,
+        "dmi": true,
+        "retries": 5,
+        "retry-pause": 5,
+        "syslog": false,
+        "tls": {
+            "enabled": false,
+            "protocols": null,
+            "cert": null,
+            "cert_key": null,
+            "ciphers": null,
+            "ciphersuites": null,
+            "dhparam": null
+        },
+        "dns": {
+            "ip_version": 0,
+            "ttl": 30
+        },
+        "user-agent": null,
+        "verbose": 0,
+        "watch": true,
+        "rebench-algo": false,
+        "bench-algo-time": 20,
+        "pause-on-battery": false,
+        "pause-on-active": false
+    }
+    ```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    The only field you must change is `"user"` inside the `pools` array. Replace `YOUR_WALLET_ADDRESS` with your actual Monero wallet address.
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Run the miner">
+    Start MO-XMRig from the directory where you extracted the archive.
 
-### Step 3: Go live
+    <CodeGroup>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    ```bash Linux / macOS
+    ./xmrig
+    ```
 
-## Next steps
+    ```bat Windows
+    xmrig.exe
+    ```
 
-Now that you have your docs running, explore these key features:
+    </CodeGroup>
 
-<CardGroup cols={2}>
+    <Tip>
+      On Linux, run the miner as root (or with `sudo`) to enable MSR register writes and huge pages. These optimizations can improve RandomX hashrate by up to 15%.
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+      ```bash
+      sudo ./xmrig
+      ```
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+      On Windows, right-click `xmrig.exe` and choose **Run as administrator** for the same benefit.
+    </Tip>
+  </Step>
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+  <Step title="Verify it's working">
+    After startup, the console prints a summary of detected hardware and begins reporting hashrate. A healthy startup looks like this:
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+    ```text
+     * POOL #1      gulf.moneroocean.stream:10128
+     * ALGO         rx/0
+     * CPU          <your CPU model>
+     * THREADS      <thread count>
+    ```
 
-</CardGroup>
+    Every 60 seconds (controlled by `print-time` in `config.json`) the miner prints a hashrate line:
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+    ```text
+    [HH:MM:SS] speed 10s/60s/15m 1234.5 1230.1 1228.7 H/s max 1240.0 H/s
+    ```
+
+    - The three values are the 10-second, 60-second, and 15-minute averages.
+    - `max` is the highest 10-second average recorded since startup.
+
+    Once the pool accepts a share, you'll see:
+
+    ```text
+    [HH:MM:SS] accepted (1/0) diff 123456 (12 ms)
+    ```
+
+    The miner is working correctly when shares are accepted without errors.
+  </Step>
+</Steps>

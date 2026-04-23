@@ -1,97 +1,61 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "MO-XMRig: High-Performance Monero CPU and GPU Miner"
+description: "MO-XMRig is the MoneroOcean-optimized fork of XMRig with zero donation, automatic algorithm switching, and full CPU/GPU support for Monero mining."
 ---
 
-## Setting up
+MO-XMRig is a high-performance, open-source miner for Monero and dozens of other CryptoNight/RandomX-based cryptocurrencies. Built on XMRig v6.26.0, this MoneroOcean fork ships with zero donation level, pre-configured pool settings for `gulf.moneroocean.stream`, and automatic algorithm switching to maximize your mining profitability.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get mining in minutes with a pre-built binary and minimal configuration.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation" icon="download" href="/installation">
+    Download binaries or build from source for your platform and architecture.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Configuration" icon="gear" href="/configuration/config-file">
+    Understand the full config.json structure and all available options.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Monitor and control your miner remotely via the HTTP REST API.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What makes MO-XMRig different
 
-Everything you need to create world-class documentation.
+MO-XMRig is based on the upstream XMRig project but is pre-configured and tuned for [MoneroOcean](https://moneroocean.stream), a mining pool that automatically switches between algorithms to mine whichever coin is most profitable at any moment.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Zero donation" icon="hand-holding-dollar">
+    The default donation level is set to 0%, unlike upstream XMRig which donates 1% of mining time.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Auto algorithm switching" icon="arrows-rotate">
+    MoneroOcean selects the most profitable algorithm in real time — no manual switching required.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Multi-backend support" icon="microchip">
+    Mine with CPU (x86/ARM/RISC-V), AMD GPUs via OpenCL, or NVIDIA GPUs via the CUDA plugin.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="RandomX optimized" icon="bolt">
+    MSR register tweaks, huge pages, and JIT compilation squeeze every hash out of your hardware.
   </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Supported algorithms
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+MO-XMRig supports a broad range of mining algorithms including RandomX variants (`rx/0`, `rx/wow`, `rx/arq`, `rx/sfx`), all CryptoNight families (`cn/r`, `cn/2`, `cn-heavy`, `cn-lite`, `cn-pico`), Argon2 variants (`argon2/chukwa`, `argon2/wrkz`), and AstroBWT. See the [algorithms reference](/configuration/algorithms) for the full list.
+
+## Get started
+
+<Steps>
+  <Step title="Download or build MO-XMRig">
+    Grab a pre-built binary from the [releases page](https://github.com/AevronLabs/MO-xmrig/releases) or follow the [build guide](/guides/build-from-source) to compile from source.
+  </Step>
+  <Step title="Edit config.json">
+    Open `config.json` and replace `YOUR_WALLET_ADDRESS` with your Monero wallet address. The pool is already set to `gulf.moneroocean.stream:10128`.
+  </Step>
+  <Step title="Run the miner">
+    Execute `./xmrig` (Linux/macOS) or `xmrig.exe` (Windows). The miner will auto-detect your CPU and GPU, apply optimizations, and start hashing.
+  </Step>
+  <Step title="Monitor performance">
+    Watch the console output for hashrate, or enable the [HTTP API](/api/overview) to monitor remotely via `http://127.0.0.1:<port>/1/summary`.
+  </Step>
+</Steps>

@@ -1,0 +1,123 @@
+---
+title: "GET/PUT /1/config — read and update miner configuration"
+description: "Read and replace the running miner configuration over HTTP. Requires an access token and unrestricted API mode to use these endpoints."
+---
+
+`GET /1/config` and `PUT /1/config` let you read and overwrite the miner's active configuration without touching the filesystem directly. These are **restricted endpoints**: they require both a valid `access-token` and `"restricted": false` in your `http` configuration. If either condition is not met, the miner returns `403 Forbidden`.
+
+<Warning>
+  Enable unrestricted access only on a trusted network. Anyone who can reach the API port and knows the token can overwrite your pool, wallet address, and all other settings. Always set a strong `access-token` before setting `"restricted": false`.
+</Warning>
+
+## Prerequisites
+
+Update `config.json` to enable unrestricted access:
+
+```json config.json
+"http": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 44444,
+    "access-token": "SECRET",
+    "restricted": false
+}
+```
+
+## GET /1/config
+
+Returns the full current configuration as a JSON object — equivalent to the contents of `config.json` as the miner currently understands it (including any in-memory changes from a previous `PUT`).
+
+```bash
+curl -s \
+  -H "Authorization: Bearer SECRET" \
+  http://127.0.0.1:44444/1/config
+```
+
+The response body is the complete configuration object. Example (abbreviated):
+
+```json
+{
+    "api": {
+        "id": null,
+        "worker-id": null
+    },
+    "http": {
+        "enabled": true,
+        "host": "127.0.0.1",
+        "port": 44444,
+        "access-token": "SECRET",
+        "restricted": false
+    },
+    "donate-level": 0,
+    "donate-over-proxy": 0,
+    "pools": [
+        {
+            "url": "gulf.moneroocean.stream:10128",
+            "user": "YOUR_WALLET_ADDRESS",
+            "pass": "x",
+            "keepalive": true,
+            "nicehash": false,
+            "algo": null,
+            "coin": null
+        }
+    ],
+    "print-time": 60,
+    "watch": true
+}
+```
+
+## PUT /1/config
+
+Replaces the running configuration with the JSON body you send. The typical workflow is:
+
+<Steps>
+  <Step title="Fetch the current config">
+    ```bash
+    curl -s \
+      -H "Authorization: Bearer SECRET" \
+      http://127.0.0.1:44444/1/config \
+      -o config.json
+    ```
+  </Step>
+  <Step title="Edit the file">
+    Open `config.json` in your editor, make the changes you need, and save.
+  </Step>
+  <Step title="Upload the modified config">
+    ```bash
+    curl -v \
+      --data-binary @config.json \
+      -X PUT \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer SECRET" \
+      http://127.0.0.1:44444/1/config
+    ```
+  </Step>
+</Steps>
+
+A successful `PUT` returns `200 OK` with an empty body. The miner applies the new configuration immediately.
+
+## Which changes apply immediately
+
+Most options take effect without restarting the miner process:
+
+| Option category | Hot-reload supported |
+|---|---|
+| Pool list (`pools`) | Yes — reconnects to the new pool |
+| Print interval (`print-time`) | Yes |
+| CPU thread settings | Yes — restarts workers |
+| OpenCL / CUDA settings | Yes — restarts GPU workers |
+| `donate-level` | No — persistent, requires restart |
+| HTTP API settings (`http`) | Partial — host/port changes require restart |
+| `api.id`, `api.worker-id` | Yes |
+
+<Note>
+  Changes to `http.host` and `http.port` do not take effect until you restart the miner, because the listening socket cannot be moved without a restart.
+</Note>
+
+## Authentication errors
+
+| Condition | HTTP status |
+|---|---|
+| Missing `Authorization` header | `401 Unauthorized` |
+| Wrong token | `401 Unauthorized` |
+| Correct token but `restricted: true` | `403 Forbidden` |

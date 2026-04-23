@@ -1,0 +1,76 @@
+---
+title: "MO-XMRig: Open-Source Monero CPU and GPU Miner Overview"
+description: "MO-XMRig is MoneroOcean's fork of XMRig v6.26.0 with zero donation, pre-configured pool settings, and CPU/GPU support for Monero mining."
+---
+
+MO-XMRig is an open-source, high-performance miner for Monero and other RandomX, KawPow, CryptoNight, and GhostRider-based cryptocurrencies. It is MoneroOcean's fork of XMRig v6.26.0-mo2, pre-configured to mine on `gulf.moneroocean.stream` with the donation level set to 0% and automatic algorithm switching enabled out of the box.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Zero donation" icon="hand-holding-dollar">
+    The donation level is set to 0% by default. Upstream XMRig donates 1% of mining time; MO-XMRig does not.
+  </Card>
+  <Card title="Auto algorithm switching" icon="arrows-rotate">
+    MoneroOcean switches algorithms in real time to mine the most profitable coin. No manual changes required.
+  </Card>
+  <Card title="Pre-configured pool" icon="server">
+    The default config targets `gulf.moneroocean.stream:10128`. You only need to set your wallet address to start mining.
+  </Card>
+  <Card title="RandomX optimized" icon="bolt">
+    MSR register tweaks, huge pages, NUMA awareness, and JIT compilation extract maximum hashrate from your CPU.
+  </Card>
+  <Card title="Multi-backend support" icon="microchip">
+    Mine with your CPU, AMD GPU via OpenCL, or NVIDIA GPU via the external CUDA plugin — all from one binary.
+  </Card>
+  <Card title="Hot config reload" icon="arrow-rotate-right">
+    Edit `config.json` while the miner runs. Changes take effect without restarting the process.
+  </Card>
+  <Card title="HTTP API" icon="code">
+    Query hashrate, backends, and config remotely. Control the miner programmatically over a local REST API.
+  </Card>
+  <Card title="Open source" icon="lock-open">
+    Licensed under GPL-3.0. Source code is available on GitHub for auditing, modification, and contribution.
+  </Card>
+</CardGroup>
+
+## Platform support
+
+MO-XMRig ships official pre-built binaries for the following operating systems:
+
+| Operating system | Status |
+| ---------------- | ------ |
+| Windows          | Supported |
+| Linux            | Supported |
+| macOS            | Supported |
+| FreeBSD          | Supported |
+| Haiku            | Supported (initial support added in v6.25.0) |
+
+## Architecture support
+
+The CPU backend runs on the following architectures:
+
+| Architecture | Notes |
+| ------------ | ----- |
+| x86 / x64    | Full support including ASM optimizations for Intel and AMD |
+| ARMv7        | Supported |
+| ARMv8 / ARM64 | Supported, including Windows ARM64 |
+| RISC-V       | JIT compiler and vectorized code added in v6.25.0 |
+
+## Mining backends
+
+<CardGroup cols={3}>
+  <Card title="CPU" icon="cpu" href="/backends/cpu">
+    Works on x86/x64, ARMv7, ARMv8, and RISC-V. Enabled by default with automatic thread and profile configuration.
+  </Card>
+  <Card title="OpenCL" icon="display" href="/backends/opencl">
+    GPU mining for AMD hardware. Disabled by default; enable it in `config.json` under the `opencl` object.
+  </Card>
+  <Card title="CUDA" icon="microchip" href="/backends/cuda">
+    GPU mining for NVIDIA hardware via the external CUDA plugin. Requires a separate download.
+  </Card>
+</CardGroup>
+
+## License
+
+MO-XMRig is distributed under the [GNU General Public License v3.0](https://github.com/AevronLabs/MO-xmrig/blob/master/LICENSE).

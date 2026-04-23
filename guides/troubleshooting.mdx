@@ -1,0 +1,199 @@
+---
+title: "Troubleshoot common MO-XMRig startup and mining issues"
+description: "Diagnose and fix the most frequent MO-XMRig problems: huge pages, MSR mod, low hashrate, connection errors, GPU plugins, and crashes."
+---
+
+This page covers the most common problems you may encounter when running MO-XMRig, with step-by-step fixes for each. If your issue is not listed here, enable verbose logging to gather more detail (see [Verbose logging](#verbose-logging) below).
+
+<AccordionGroup>
+  <Accordion title="Huge pages not working / 0% huge pages">
+    MO-XMRig prints `Huge pages 0%` or a partial percentage at startup.
+
+    Huge pages significantly improve RandomX performance. Without them, you leave a large portion of your hash rate on the table.
+
+    **Linux:**
+
+    Run MO-XMRig as root, or configure huge pages manually:
+
+    ```bash
+    # Set the number of 2 MB huge pages (adjust for your thread count)
+    sudo sysctl -w vm.nr_hugepages=1280
+
+    # Make it permanent across reboots
+    echo "vm.nr_hugepages=1280" | sudo tee -a /etc/sysctl.conf
+    ```
+
+    **Windows:**
+
+    Run `xmrig.exe` as Administrator. MO-XMRig will request the `SeLockMemoryPrivilege` right and configure huge pages automatically.
+
+    Look for `Huge pages 100%` in the startup log to confirm success. See the [huge pages guide](/optimization/hugepages) for detailed setup.
+  </Accordion>
+
+  <Accordion title="MSR mod failed">
+    You see a message like `MSR mod failed` or MSR registers are not set at startup.
+
+    The MSR (Model-Specific Register) mod improves RandomX performance on x86 CPUs by tuning CPU prefetch behavior.
+
+    **Linux kernel 5.9+:**
+
+    The kernel blocks MSR writes by default. Enable them at boot by passing `msr.allow_writes=on` to your kernel parameters, or run as root so MO-XMRig can load the `msr` kernel module itself:
+
+    ```bash
+    sudo xmrig
+    ```
+
+    **Windows:**
+
+    Run `xmrig.exe` as Administrator.
+
+    Look for `msr register values ... have been set successfully` in the startup log to confirm the mod is active. See the [MSR mod guide](/optimization/msr) for details.
+  </Accordion>
+
+  <Accordion title="Low hashrate compared to expected">
+    Your measured hash rate is lower than benchmarks or other reports for your CPU.
+
+    Work through this checklist in order:
+
+    1. **Huge pages** — confirm `Huge pages 100%` in the startup log. If not, see above.
+    2. **MSR mod** — confirm `msr register values ... have been set successfully`. If not, see above.
+    3. **Thread count** — MO-XMRig auto-configures threads based on hwloc topology. If hwloc is disabled or mis-detected, thread count may be wrong. Check the `cpu` section of your config or use `--threads` to override.
+    4. **Algorithm** — ensure you are running the correct variant for your CPU (`rx/0` for Zen2/Zen3, `rx/wow` for Intel and 1st-gen Zen).
+    5. **Thermal throttling** — high CPU temperatures cause frequency throttling. Monitor temps with your system tools.
+    6. **Other processes** — background applications compete for memory bandwidth. Close unnecessary programs.
+  </Accordion>
+
+  <Accordion title="Connection refused / cannot connect to pool">
+    MO-XMRig repeatedly prints `Connection refused` or `connect error` and fails to connect.
+
+    1. **Check the URL and port** — verify the pool host and port in your config exactly match your pool's connection details.
+    2. **TLS port** — if your pool uses TLS, set `"tls": true` and use the TLS port (often 443 or a port ending in 3 such as `10443`). Using a plaintext port with TLS enabled (or vice versa) causes connection failures.
+    3. **Firewall** — ensure your firewall or router allows outbound TCP connections on the pool port.
+    4. **DNS** — if the pool hostname does not resolve, test with `ping pool.hostname` or try the pool's IP address directly.
+    5. **Pool status** — check the pool's website or status page to confirm it is online.
+  </Accordion>
+
+  <Accordion title="CUDA plugin not loading">
+    You enabled CUDA in your config but see `CUDA loader failed` or the NVIDIA backend does not appear in the startup log.
+
+    1. **Loader path** — the CUDA backend is a separate plugin (`libxmrig-cuda.so` on Linux, `xmrig-cuda.dll` on Windows). Set `"loader"` in the `cuda` config section to the full path to this file:
+
+    ```json
+    {
+        "cuda": {
+            "enabled": true,
+            "loader": "/path/to/libxmrig-cuda.so"
+        }
+    }
+    ```
+
+    2. **Plugin version** — the CUDA plugin must match the MO-XMRig version exactly. Download the matching plugin release from the [AevronLabs/MO-xmrig releases page](https://github.com/AevronLabs/MO-xmrig/releases).
+    3. **CUDA runtime** — ensure the CUDA toolkit or runtime matching the plugin's build is installed and on your `LD_LIBRARY_PATH` (Linux) or `PATH` (Windows).
+  </Accordion>
+
+  <Accordion title="OpenCL not found / AMD GPU not detected">
+    The OpenCL backend does not appear at startup, or no devices are listed.
+
+    1. **GPU drivers** — install the latest AMD GPU drivers (AMDGPU-PRO on Linux, Adrenalin on Windows). The OpenCL runtime is included in these drivers.
+    2. **Platform setting** — the default `"platform": "AMD"` in the `opencl` config section must match an installed OpenCL platform. Run `clinfo` on Linux to list available platforms.
+    3. **Enable the backend** — confirm `"enabled": true` in the `opencl` section of your `config.json`.
+    4. **Loader path** — if you use a non-standard OpenCL installation, set `"loader"` to the path of your `libOpenCL.so` (Linux) or `OpenCL.dll` (Windows).
+  </Accordion>
+
+  <Accordion title="Miner crashes on startup">
+    MO-XMRig exits immediately or crashes shortly after launch with no clear error message.
+
+    The most common cause is an AES instruction mismatch. MO-XMRig defaults to `"hw-aes": null`, which auto-detects hardware AES support. On some systems this detection is incorrect.
+
+    Try forcing software AES in your `config.json`:
+
+    ```json
+    {
+        "cpu": {
+            "hw-aes": false
+        }
+    }
+    ```
+
+    If the crash persists, run with `--verbose` and check the output, or build with `-DCMAKE_BUILD_TYPE=Debug` to get a more detailed stack trace.
+  </Accordion>
+
+  <Accordion title="Algorithm not supported">
+    MO-XMRig prints `algorithm not supported` or ignores the `algo` field you specified.
+
+    1. **Check spelling** — algorithm names are case-sensitive. Use the exact names from the [algorithms reference](/configuration/algorithms) (e.g., `rx/0`, `rx/wow`, `cn/r`).
+    2. **Compile-time flags** — if you built from source with an algorithm disabled (e.g., `-DWITH_RANDOMX=OFF`), that algorithm family is not available regardless of config. Rebuild with the algorithm enabled.
+    3. **Algorithm negotiation** — if your pool supports algorithm negotiation, leave `"algo": null` and let the pool specify the algorithm. Setting an explicit algo can conflict with pool-side negotiation.
+  </Accordion>
+
+  <Accordion title="Donate-level warning">
+    You see a warning about the donate level being too low.
+
+    In MO-XMRig, `"donate-level"` is set to `0` by default — the MoneroOcean fork does not enforce a minimum donation. You can safely ignore any upstream warnings about this setting. Your config already has the correct value:
+
+    ```json
+    {
+        "donate-level": 0,
+        "donate-over-proxy": 0
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Config file not found">
+    MO-XMRig reports it cannot find a config file, or it starts with default settings instead of yours.
+
+    By default, MO-XMRig looks for `config.json` in the same directory as the executable. If your config is in a different location, specify its path with the `-c` flag:
+
+    ```bash
+    xmrig -c /path/to/my/config.json
+    ```
+
+    On Windows:
+
+    ```bash
+    xmrig.exe -c C:\Users\you\xmrig\config.json
+    ```
+
+    <Tip>
+      Place `config.json` in the same directory as `xmrig` (or `xmrig.exe`) and run from that directory to use the default lookup without the `-c` flag.
+    </Tip>
+  </Accordion>
+</AccordionGroup>
+
+## Verbose logging
+
+Add `--verbose` to your command line to print detailed debug output, including every network message sent and received:
+
+```bash
+xmrig --verbose
+```
+
+You can also set the verbosity level in `config.json`:
+
+```json
+{
+    "verbose": 1
+}
+```
+
+Higher values (up to `5`) produce more output.
+
+## Log file
+
+To write all output to a file for later inspection, set `"log-file"` in your config:
+
+```json
+{
+    "log-file": "/var/log/xmrig.log"
+}
+```
+
+On Windows, use a full path:
+
+```json
+{
+    "log-file": "C:\\xmrig\\xmrig.log"
+}
+```
+
+The log file captures everything printed to the console, including startup messages, errors, and hash rate reports.

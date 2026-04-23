@@ -1,0 +1,346 @@
+---
+title: "config.json complete reference for MO-XMRig settings"
+description: "Complete reference for every section of MO-XMRig's config.json, including api, http, randomx, cpu, opencl, cuda, pools, tls, and dns options."
+---
+
+MO-XMRig reads its settings from a JSON file called `config.json`. The file is watched at runtime — most changes you make take effect immediately without restarting the miner. A small set of [persistent options](#persistent-options) are the exception; those require a restart to apply.
+
+When `autosave` is `true` (the default), the miner writes any changes made through the HTTP API back to `config.json` automatically, keeping the file and the running configuration in sync.
+
+## Full default config.json
+
+```json
+{
+    "api": {
+        "id": null,
+        "worker-id": null
+    },
+    "http": {
+        "enabled": false,
+        "host": "127.0.0.1",
+        "port": 0,
+        "access-token": null,
+        "restricted": true
+    },
+    "autosave": true,
+    "background": false,
+    "colors": true,
+    "title": true,
+    "randomx": {
+        "init": -1,
+        "init-avx2": 0,
+        "mode": "auto",
+        "1gb-pages": false,
+        "rdmsr": true,
+        "wrmsr": true,
+        "cache_qos": false,
+        "numa": true,
+        "scratchpad_prefetch_mode": 1
+    },
+    "cpu": {
+        "enabled": true,
+        "huge-pages": true,
+        "huge-pages-jit": false,
+        "hw-aes": null,
+        "priority": null,
+        "memory-pool": true,
+        "yield": true,
+        "max-threads-hint": 100,
+        "asm": true,
+        "argon2-impl": null,
+        "cn/0": false,
+        "cn-lite/0": false
+    },
+    "opencl": {
+        "enabled": false,
+        "cache": true,
+        "loader": null,
+        "platform": "AMD",
+        "adl": true,
+        "cn/0": false,
+        "cn-lite/0": false,
+        "panthera": false
+    },
+    "cuda": {
+        "enabled": false,
+        "loader": null,
+        "nvml": true,
+        "cn/0": false,
+        "cn-lite/0": false,
+        "panthera": false,
+        "astrobwt": false
+    },
+    "donate-level": 0,
+    "donate-over-proxy": 0,
+    "log-file": null,
+    "pools": [
+        {
+            "algo": null,
+            "coin": null,
+            "url": "gulf.moneroocean.stream:10128",
+            "user": "YOUR_WALLET_ADDRESS",
+            "pass": "x",
+            "rig-id": null,
+            "nicehash": false,
+            "keepalive": true,
+            "enabled": true,
+            "tls": false,
+            "tls-fingerprint": null,
+            "daemon": false,
+            "socks5": null,
+            "self-select": null,
+            "submit-to-origin": false
+        }
+    ],
+    "print-time": 60,
+    "health-print-time": 60,
+    "dmi": true,
+    "retries": 5,
+    "retry-pause": 5,
+    "syslog": false,
+    "tls": {
+        "enabled": false,
+        "protocols": null,
+        "cert": null,
+        "cert_key": null,
+        "ciphers": null,
+        "ciphersuites": null,
+        "dhparam": null
+    },
+    "dns": {
+        "ip_version": 0,
+        "ttl": 30
+    },
+    "user-agent": null,
+    "verbose": 0,
+    "watch": true,
+    "rebench-algo": false,
+    "bench-algo-time": 20,
+    "pause-on-battery": false,
+    "pause-on-active": false
+}
+```
+
+## Top-level options
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `autosave` | boolean | `true` | Write config changes from the HTTP API back to `config.json` automatically. |
+| `background` | boolean | `false` | Run the miner as a background process. Persistent — requires restart. |
+| `colors` | boolean | `true` | Enable colored console output. |
+| `title` | boolean | `true` | Show the hashrate in the terminal window title. |
+| `donate-level` | integer | `0` | Developer donation percentage (0–100). Persistent — requires restart. |
+| `donate-over-proxy` | integer | `0` | Donation percentage when mining through a proxy. |
+| `log-file` | string | `null` | Path to a log file. `null` disables file logging. |
+| `print-time` | integer | `60` | Interval in seconds between hashrate report lines. |
+| `health-print-time` | integer | `60` | Interval in seconds between GPU health report lines (requires ADL or NVML). |
+| `dmi` | boolean | `true` | Read DMI/SMBIOS data for hardware info in the summary. |
+| `retries` | integer | `5` | Number of connection retries before failing over to the next pool. |
+| `retry-pause` | integer | `5` | Seconds to wait between connection retry attempts. |
+| `syslog` | boolean | `false` | Send log output to syslog (Linux/macOS only). |
+| `user-agent` | string | `null` | Custom `User-Agent` string sent to the pool. `null` uses the default. |
+| `verbose` | integer | `0` | Log verbosity level. Increase for more detail. |
+| `watch` | boolean | `true` | Watch `config.json` for changes and reload at runtime. |
+| `rebench-algo` | boolean | `false` | Re-benchmark algorithms on startup (MoneroOcean feature). |
+| `bench-algo-time` | integer | `20` | Seconds to benchmark each algorithm when `rebench-algo` is active. |
+| `pause-on-battery` | boolean | `false` | Pause mining when the system is running on battery (Windows/macOS). |
+| `pause-on-active` | boolean/integer | `false` | Pause mining when the system is in active use. Set to a number of idle seconds before resuming. |
+
+## `api` section
+
+Identifies the miner in the HTTP API response and in pool statistics.
+
+<ParamField body="id" type="string" default="null">
+  Unique miner ID included in every API response. When `null`, the miner generates an ID automatically at startup.
+</ParamField>
+
+<ParamField body="worker-id" type="string" default="null">
+  Worker name reported to the pool and visible in API responses. When `null`, the hostname is used.
+</ParamField>
+
+## `http` section
+
+Controls the built-in HTTP API server. The server is disabled by default. See [API.md](https://github.com/MoneroOcean/xmrig/blob/master/doc/API.md) for available endpoints.
+
+<ParamField body="enabled" type="boolean" default="false">
+  Start the HTTP API server. Set to `true` together with a non-zero `port` to activate.
+</ParamField>
+
+<ParamField body="host" type="string" default="127.0.0.1">
+  Interface to bind to. Use `0.0.0.0` to accept connections from any IPv4 address, or `::` for IPv4 and IPv6.
+</ParamField>
+
+<ParamField body="port" type="integer" default="0">
+  Port to listen on. `0` picks a random available port.
+</ParamField>
+
+<ParamField body="access-token" type="string" default="null">
+  Bearer token required in the `Authorization` header for every request. `null` disables token authentication.
+</ParamField>
+
+<ParamField body="restricted" type="boolean" default="true">
+  When `true`, only read-only endpoints are accessible without a token. Set to `false` (and set `access-token`) to allow remote configuration via `PUT /1/config`.
+</ParamField>
+
+## `randomx` section
+
+Tunes the RandomX algorithm used by Monero and its variants.
+
+<ParamField body="init" type="integer" default="-1">
+  Thread count for RandomX dataset initialization. `-1` auto-detects the optimal count.
+</ParamField>
+
+<ParamField body="init-avx2" type="integer" default="0">
+  Use AVX2 for dataset initialization. `-1` auto-detects, `0` disables, `1` forces enabled.
+</ParamField>
+
+<ParamField body="mode" type="string" default="auto">
+  Mining mode: `"auto"`, `"fast"` (2 GB RAM), or `"light"` (256 MB RAM). Fast mode is significantly more efficient when you have enough memory.
+</ParamField>
+
+<ParamField body="1gb-pages" type="boolean" default="false">
+  Allocate the RandomX dataset using 1 GB hugepages (Linux only). Provides a 1–3% hashrate improvement.
+</ParamField>
+
+<ParamField body="wrmsr" type="boolean" default="true">
+  Apply MSR register tweaks for up to 15% extra hashrate. Requires root/administrator privileges. On Linux kernels 5.9 and later, the kernel parameter `msr.allow_writes=on` must be set first.
+</ParamField>
+
+<ParamField body="rdmsr" type="boolean" default="true">
+  Restore MSR registers to their original values when the miner exits. Used together with `wrmsr`.
+</ParamField>
+
+<ParamField body="cache_qos" type="boolean" default="false">
+  Enable Cache QoS (Intel CAT) to stabilize hashrate when mining on a subset of cores.
+</ParamField>
+
+<ParamField body="numa" type="boolean" default="true">
+  Enable NUMA-aware memory allocation. Improves hashrate on multi-socket servers and Ryzen Threadripper 1xxx/2xxx.
+</ParamField>
+
+<ParamField body="scratchpad_prefetch_mode" type="integer" default="1">
+  Prefetch instruction used inside the RandomX loop. `0` off, `1` `prefetcht0` (default, fastest in most cases), `2` `prefetchnta` (faster on some Coffee Lake CPUs), `3` `mov`.
+</ParamField>
+
+## `cpu` section
+
+Controls the CPU backend and its per-algorithm thread profiles.
+
+<ParamField body="enabled" type="boolean" default="true">
+  Enable or disable the CPU backend entirely.
+</ParamField>
+
+<ParamField body="huge-pages" type="boolean" default="true">
+  Allocate scratchpads on huge pages (2 MB). Improves cache performance significantly.
+</ParamField>
+
+<ParamField body="huge-pages-jit" type="boolean" default="false">
+  Allocate RandomX JIT code on huge pages. Gives a small boost on Ryzen CPUs but can cause hashrate instability between launches.
+</ParamField>
+
+<ParamField body="hw-aes" type="boolean | null" default="null">
+  Force hardware AES on (`true`) or off (`false`). `null` auto-detects. Only change this if the miner fails to detect AES support correctly — forcing it on an unsupported CPU will crash the miner.
+</ParamField>
+
+<ParamField body="priority" type="integer | null" default="null">
+  Thread priority from `1` (lowest) to `5` (highest). `null` leaves priorities unchanged. Values above `2` may make the system unresponsive.
+</ParamField>
+
+<ParamField body="memory-pool" type="boolean | integer" default="true">
+  Reserve a persistent memory block for mining threads to preserve huge page allocations during algorithm switches. `true` enables it, `false` disables it, or specify the number of 2 MB huge pages to reserve.
+</ParamField>
+
+<ParamField body="yield" type="boolean" default="true">
+  `true` improves system responsiveness by yielding the CPU occasionally. `false` maximizes hashrate at the cost of system responsiveness.
+</ParamField>
+
+<ParamField body="max-threads-hint" type="integer" default="100">
+  Maximum percentage of CPU threads to use during auto-configuration. For example, `50` limits the miner to half your logical cores.
+</ParamField>
+
+<ParamField body="asm" type="boolean | string" default="true">
+  ASM optimizations: `true` auto-selects, `false` disables, or set `"intel"`, `"ryzen"`, or `"bulldozer"` to force a specific path.
+</ParamField>
+
+<ParamField body="argon2-impl" type="string | null" default="null">
+  Override the Argon2 implementation. `null` auto-detects. Other values: `"x86_64"`, `"SSE2"`, `"SSSE3"`, `"XOP"`, `"AVX2"`, `"AVX-512F"`. Persistent — requires restart. Using an unsupported value will crash the miner.
+</ParamField>
+
+<Note>
+Per-algorithm thread profiles (e.g., `"rx/wow": [-1, -1, -1, -1]`, `"cn/0": false`) can also be placed inside the `cpu` object. See [doc/CPU.md](https://github.com/MoneroOcean/xmrig/blob/master/doc/CPU.md) for the full thread definition syntax.
+</Note>
+
+## `opencl` section
+
+Controls the OpenCL GPU backend (AMD GPUs and other OpenCL devices).
+
+<ParamField body="enabled" type="boolean" default="false">
+  Enable the OpenCL backend. Disabled by default; use `--opencl` on the command line or set to `true`.
+</ParamField>
+
+<ParamField body="cache" type="boolean" default="true">
+  Cache compiled OpenCL kernels to disk to reduce startup time on subsequent launches.
+</ParamField>
+
+<ParamField body="loader" type="string | null" default="null">
+  Path to the OpenCL ICD loader (`libOpenCL.so` / `OpenCL.dll`). `null` searches system paths. Persistent — requires restart.
+</ParamField>
+
+<ParamField body="platform" type="string | integer" default="AMD">
+  OpenCL platform name (partial match, e.g., `"AMD"`) or index. Persistent — requires restart.
+</ParamField>
+
+<ParamField body="adl" type="boolean" default="true">
+  Enable AMD Display Library for GPU health monitoring (temperatures, fan speeds).
+</ParamField>
+
+## `cuda` section
+
+Controls the CUDA GPU backend (NVIDIA GPUs).
+
+<ParamField body="enabled" type="boolean" default="false">
+  Enable the CUDA backend.
+</ParamField>
+
+<ParamField body="loader" type="string | null" default="null">
+  Path to the CUDA plugin shared library (`xmrig-cuda.so` / `xmrig-cuda.dll`). `null` searches the same directory as the miner executable.
+</ParamField>
+
+<ParamField body="nvml" type="boolean" default="true">
+  Enable NVIDIA Management Library for GPU health monitoring.
+</ParamField>
+
+## `tls` section
+
+Client-side TLS settings applied to outgoing pool connections when `tls: true` is set on a pool entry.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `enabled` | boolean | `false` | Globally enable TLS for connections. Individual pools also have their own `tls` flag. |
+| `protocols` | string | `null` | Allowed TLS protocol versions (e.g., `"TLSv1.2 TLSv1.3"`). |
+| `cert` | string | `null` | Path to a client certificate file (PEM). |
+| `cert_key` | string | `null` | Path to the private key for the client certificate (PEM). |
+| `ciphers` | string | `null` | Cipher list for TLS 1.2 (OpenSSL cipher string format). |
+| `ciphersuites` | string | `null` | Cipher suite list for TLS 1.3. |
+| `dhparam` | string | `null` | Path to a DH parameters file. |
+
+## `dns` section
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `ip_version` | integer | `0` | Preferred IP version: `0` system default, `4` IPv4 only, `6` IPv6 only. |
+| `ttl` | integer | `30` | DNS cache TTL in seconds. |
+
+## Persistent options
+
+The following options cannot be changed at runtime through config file watching or the HTTP API. You must restart the miner for changes to these keys to take effect:
+
+- `background`
+- `donate-level`
+- `cpu/argon2-impl`
+- `opencl/loader`
+- `opencl/platform`
+
+<Warning>
+Changing any persistent option in `config.json` while the miner is running has no effect until the next restart, even though `watch` is enabled and the file change is detected.
+</Warning>

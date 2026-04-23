@@ -1,0 +1,163 @@
+---
+title: "CUDA GPU backend for NVIDIA cards: plugin and setup"
+description: "Enable and configure the CUDA backend for NVIDIA GPUs using the external xmrig-cuda plugin, including NVML monitoring, tuning flags, and dataset host options."
+---
+
+The CUDA backend lets you mine with NVIDIA GPUs. Unlike the CPU and OpenCL backends, CUDA support is **not built into the miner**. It requires the separate `xmrig-cuda` plugin, which you load at runtime by setting the `loader` path in `config.json`. The backend is disabled by default.
+
+<Warning>
+  You must download the `xmrig-cuda` plugin separately. The plugin version must match your miner version. Plugin releases are available on the [xmrig-cuda GitHub releases page](https://github.com/xmrig/xmrig-cuda/releases).
+</Warning>
+
+## Default configuration
+
+```json config.json
+{
+    "cuda": {
+        "enabled": false,
+        "loader": null,
+        "nvml": true,
+        "cn/0": false,
+        "cn-lite/0": false,
+        "panthera": false,
+        "astrobwt": false
+    }
+}
+```
+
+## Options
+
+<ParamField body="enabled" type="boolean" default="false">
+  Enable or disable the CUDA backend. Set to `true` once you have placed the plugin file and set the `loader` path.
+</ParamField>
+
+<ParamField body="loader" type="string | null" default="null">
+  Path to the `xmrig-cuda` shared library. This field is required for CUDA to work — leaving it as `null` means the backend will not load even if `enabled` is `true`.
+
+  ```json
+  "loader": "/path/to/xmrig-cuda.so"
+  ```
+
+  On Windows, point to the `.dll` file:
+
+  ```json
+  "loader": "C:\\path\\to\\xmrig-cuda.dll"
+  ```
+</ParamField>
+
+<ParamField body="nvml" type="boolean" default="true">
+  Enable NVML (NVIDIA Management Library) health monitoring. When enabled, the miner reports GPU temperature, power draw, and fan speed for each NVIDIA device. Disable with `"nvml": false` or the `--no-nvml` flag if NVML causes issues.
+</ParamField>
+
+<ParamField body="cn/0" type="boolean" default="false">
+  Enable or disable CryptoNight variant 0 (`cn/0`) on the CUDA backend.
+</ParamField>
+
+<ParamField body="cn-lite/0" type="boolean" default="false">
+  Enable or disable CryptoNight-Lite variant 0 (`cn-lite/0`) on the CUDA backend.
+</ParamField>
+
+<ParamField body="panthera" type="boolean" default="false">
+  Enable or disable the Panthera algorithm on the CUDA backend.
+</ParamField>
+
+<ParamField body="astrobwt" type="boolean" default="false">
+  Enable or disable AstroBWT on the CUDA backend.
+</ParamField>
+
+## Enabling the CUDA backend
+
+<Steps>
+  <Step title="Download the xmrig-cuda plugin">
+    Download the plugin release that matches your miner version from the [xmrig-cuda releases page](https://github.com/xmrig/xmrig-cuda/releases). Choose the build that matches your CUDA toolkit version (e.g., CUDA 11.x or 12.x).
+  </Step>
+  <Step title="Set the loader path in config.json">
+    Open `config.json` and fill in the `loader` field with the full path to the plugin file, then set `enabled` to `true`.
+
+    ```json config.json
+    {
+        "cuda": {
+            "enabled": true,
+            "loader": "/opt/xmrig/xmrig-cuda.so",
+            "nvml": true
+        }
+    }
+    ```
+  </Step>
+  <Step title="Run the miner">
+    Launch the miner. It will load the plugin and print CUDA device information at startup.
+
+    ```bash
+    ./xmrig
+    ```
+  </Step>
+</Steps>
+
+You can also enable the backend at the command line without editing `config.json`:
+
+```bash
+./xmrig --cuda --cuda-loader /path/to/xmrig-cuda.so
+```
+
+## NVML health monitoring
+
+When `nvml` is `true`, the miner collects per-GPU health metrics via the NVIDIA Management Library:
+
+- Temperature (°C)
+- Power consumption (W)
+- Fan speed (%)
+
+These values appear in the console health output and in the HTTP API `/1/backends` response.
+
+To disable NVML monitoring, pass `--no-nvml` on the command line or set `"nvml": false` in the config.
+
+## Performance tuning
+
+Use these CLI flags to tune CUDA kernel behavior when the default autoconfig produces suboptimal hashrate or causes system lag:
+
+| Flag | Description |
+|------|-------------|
+| `--cuda-bfactor-hint <n>` | Hint for the bfactor value (0–12). Higher values split GPU kernel launches into smaller pieces, reducing system lag at the cost of a small throughput penalty. |
+| `--cuda-bsleep-hint <n>` | Microseconds to sleep between kernel launches. Use together with `bfactor` to recover system responsiveness. |
+
+```bash
+./xmrig --cuda --cuda-bfactor-hint 6 --cuda-bsleep-hint 25
+```
+
+<Tip>
+  If your desktop becomes unresponsive while mining, increase `--cuda-bfactor-hint` in steps of 1 until the system feels stable.
+</Tip>
+
+## RandomX dataset on low-VRAM GPUs
+
+GPUs with less than 4 GB of VRAM cannot hold the full RandomX dataset in GPU memory. Use the `dataset_host` option in the `randomx` config block to pin the dataset in system RAM and have the GPU access it over PCIe:
+
+```json config.json
+{
+    "randomx": {
+        "mode": "fast",
+        "1gb-pages": false
+    },
+    "cuda": {
+        "enabled": true,
+        "loader": "/path/to/xmrig-cuda.so"
+    }
+}
+```
+
+<Note>
+  Mining RandomX with a GPU that has insufficient VRAM is significantly slower than CPU mining. Consider using the CPU backend for RandomX and reserving your GPU for CryptoNight or KawPow algorithms.
+</Note>
+
+## Supported algorithms and version requirements
+
+| Algorithm | Minimum plugin version |
+|-----------|----------------------|
+| RandomX variants | 6.0.0+ |
+| CryptoNight variants | 6.0.0+ |
+| AstroBWT | 6.0.0+ |
+| KawPow | 6.1.0+ |
+
+<Note>
+  `cn/0` and `cn-lite/0` are disabled by default in the CUDA config. Set them to `true` only if your pool requests those specific algorithm variants.
+</Note>

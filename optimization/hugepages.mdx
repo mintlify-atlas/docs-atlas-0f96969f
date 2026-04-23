@@ -1,0 +1,203 @@
+---
+title: "Enable huge pages for better RandomX mining hashrate"
+description: "Set up 2 MB and 1 GB huge pages on Linux, Windows, and macOS to reduce TLB misses and boost your RandomX hashrate by 2–5% with minimal configuration."
+---
+
+The CPU's Translation Lookaside Buffer (TLB) caches virtual-to-physical address mappings. With the default 4 KB memory pages, the 2 GB RandomX dataset requires hundreds of thousands of TLB entries — far more than the TLB can hold. This causes frequent TLB misses that stall the memory access pattern RandomX depends on.
+
+Huge pages solve this by mapping large blocks of memory with a single TLB entry. Switching from 4 KB pages to 2 MB pages reduces TLB misses dramatically and typically adds **2–5% hashrate**. Using 1 GB pages for the RandomX dataset adds a further **1–3%** on top of that.
+
+## Two types of huge pages
+
+| Type | Size | Support |
+|------|------|---------|
+| 2 MB huge pages | 2 MB per page | Linux, Windows |
+| 1 GB huge pages | 1 GB per page | Linux only |
+
+1 GB pages cover the full 2 GB RandomX dataset with just two TLB entries, making them the most effective option when available.
+
+## Linux setup
+
+<Tabs>
+  <Tab title="Automatic (run as root)">
+    The simplest approach is to start MO-XMRig as root. The miner automatically allocates huge pages when it detects root privileges.
+
+    ```bash
+    sudo ./xmrig -c config.json
+    ```
+
+    The output will show `HUGE PAGES 100%` when allocation succeeds.
+  </Tab>
+  <Tab title="Manual (persistent)">
+    To allocate huge pages without running the miner as root, set the count before starting the miner. Each 2 MB page covers 2 MB of the dataset or scratchpad. For a typical setup with one RandomX instance and several threads, 1300 pages is a safe starting point.
+
+    **One-time (lost on reboot):**
+
+    ```bash
+    sudo sysctl -w vm.nr_hugepages=1300
+    ```
+
+    **Persistent across reboots** — add to `/etc/sysctl.conf`:
+
+    ```bash
+    echo "vm.nr_hugepages=1300" | sudo tee -a /etc/sysctl.conf
+    sudo sysctl -p
+    ```
+  </Tab>
+  <Tab title="Systemd service">
+    To set huge pages at boot via systemd, create a drop-in that runs before the miner service:
+
+    ```bash
+    sudo systemd-sysctl
+    ```
+
+    Or add to `/etc/sysctl.d/99-hugepages.conf`:
+
+    ```bash
+    vm.nr_hugepages = 1300
+    ```
+
+    Then reload:
+
+    ```bash
+    sudo sysctl --system
+    ```
+  </Tab>
+</Tabs>
+
+### Verify huge pages are allocated
+
+```bash
+grep HugePages /proc/meminfo
+```
+
+You should see `HugePages_Free` close to the value you set for `vm.nr_hugepages`. If `HugePages_Free` is 0, the system could not allocate pages — try rebooting before running the miner to get contiguous physical memory.
+
+### Transparent huge pages
+
+MO-XMRig uses explicit huge page allocation and does not rely on transparent huge pages (THP). You can leave THP at its system default. If you want to check:
+
+```bash
+cat /sys/kernel/mm/transparent_hugepage/enabled
+```
+
+## 1 GB huge pages (Linux only)
+
+<Warning>
+  1 GB pages must be allocated at boot time because they require physically contiguous 1 GB regions of RAM. You cannot allocate them after the system has been running for a while.
+</Warning>
+
+Use the included script to allocate 1 GB pages across all NUMA nodes:
+
+```bash
+sudo ./scripts/enable_1gb_pages.sh
+```
+
+The script sets `vm.nr_hugepages` (for 2 MB pages) to the number of logical CPUs and allocates 3 × 1 GB pages per NUMA node:
+
+```sh
+sysctl -w vm.nr_hugepages=$(nproc)
+
+for i in $(find /sys/devices/system/node/node* -maxdepth 0 -type d);
+do
+    echo 3 > "$i/hugepages/hugepages-1048576kB/nr_hugepages";
+done
+```
+
+Verify that 1 GB pages are available:
+
+```bash
+cat /sys/kernel/mm/hugepages/hugepages-1048576kB/nr_hugepages
+# Should be >= 1
+```
+
+Then enable them in `config.json`:
+
+```json
+"randomx": {
+    "1gb-pages": true
+}
+```
+
+<Note>
+  To make 1 GB pages persistent across reboots, add the kernel boot parameter `hugepagesz=1G hugepages=3` to your bootloader configuration (e.g., in `/etc/default/grub`).
+</Note>
+
+## Windows setup
+
+<Steps>
+  <Step title="Run as Administrator">
+    Right-click the MO-XMRig executable and choose **Run as administrator**, or launch from an elevated command prompt. The miner will attempt to enable huge pages automatically.
+  </Step>
+  <Step title="Grant Lock Pages in Memory">
+    If the miner cannot allocate huge pages even as administrator, you must grant your user account the **Lock pages in memory** privilege:
+
+    1. Press `Win + R`, type `secpol.msc`, and press Enter.
+    2. Navigate to **Local Policies → User Rights Assignment**.
+    3. Double-click **Lock pages in memory**.
+    4. Click **Add User or Group** and add your account.
+    5. Click **OK** and reboot.
+  </Step>
+  <Step title="Verify in miner output">
+    After restarting, look for `HUGE PAGES 100%` in the miner's startup output. If it shows a lower percentage, the allocation partially failed — check that the lock pages privilege is set and that you have enough free physical RAM.
+  </Step>
+</Steps>
+
+<Note>
+  1 GB huge pages are not supported on Windows. Only 2 MB huge pages are available.
+</Note>
+
+## macOS
+
+macOS manages large memory pages automatically through its virtual memory system. You do not need to configure anything. The miner will use available memory efficiently, but explicit huge page control is not exposed to userspace on macOS.
+
+## Config options
+
+### 2 MB huge pages for scratchpad (`cpu` section)
+
+```json
+"cpu": {
+    "huge-pages": true
+}
+```
+
+This enables 2 MB huge pages for the per-thread scratchpad allocations. It is `true` by default in MO-XMRig.
+
+### 1 GB huge pages for dataset (`randomx` section)
+
+```json
+"randomx": {
+    "1gb-pages": true
+}
+```
+
+This enables 1 GB huge pages for the 2 GB RandomX dataset. Linux only. Requires prior kernel-level allocation.
+
+### JIT code huge pages
+
+```json
+"cpu": {
+    "huge-pages-jit": false
+}
+```
+
+`huge-pages-jit` maps the RandomX JIT-compiled code into huge pages. It gives a small boost on some Ryzen CPUs but can cause hashrate instability between launches. Leave it `false` unless you are specifically testing it.
+
+## Expected gains
+
+| Change | Typical hashrate gain |
+|--------|-----------------------|
+| 4 KB → 2 MB pages (scratchpad) | +2–5% |
+| 2 MB → 1 GB pages (dataset, Linux) | +1–3% additional |
+| JIT huge pages | +0–1% (variable) |
+
+## Troubleshooting
+
+**"HUGE PAGES 100%" in miner output** — this is the goal. It means all scratchpad and dataset allocations succeeded with huge pages.
+
+**"HUGE PAGES 0%" or partial percentage** — the miner could not get huge pages. Check:
+- Linux: Is `vm.nr_hugepages` set high enough? Run `grep HugePages_Free /proc/meminfo`.
+- Windows: Is the miner running as Administrator? Is the Lock pages in memory privilege granted?
+- Did you reboot after setting 1 GB pages at the kernel level?
+
+**Long dataset initialization time (30+ minutes)** — this usually means huge pages are not working and the miner is using regular 4 KB pages. Fix the huge page allocation and restart.

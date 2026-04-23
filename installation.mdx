@@ -1,0 +1,133 @@
+---
+title: "Download and install MO-XMRig binaries or build source"
+description: "Download MO-XMRig v6.26.0-mo2 pre-built binaries for Windows, Linux, macOS, and FreeBSD, or build from source using CMake and a C++17 compiler."
+---
+
+MO-XMRig v6.26.0-mo2 is available as pre-built binaries for all major platforms. If you need a custom build — for example, to enable or disable specific backends, or to target an architecture without an official binary — you can compile from source using CMake.
+
+<Tabs>
+  <Tab title="Pre-built binaries">
+    ## Download a release
+
+    Download the latest release from the [MO-XMRig releases page](https://github.com/AevronLabs/MO-xmrig/releases).
+
+    ### Supported platforms and files
+
+    | Platform | Architecture | File |
+    | -------- | ------------ | ---- |
+    | Windows | x64 | `xmrig-*-win64.zip` |
+    | Linux | x64 | `xmrig-*-linux-x64.tar.gz` |
+    | Linux | x64 static | `xmrig-*-linux-static-x64.tar.gz` |
+    | macOS | x64 | `xmrig-*-macos-x64.tar.gz` |
+    | FreeBSD | x64 static | `xmrig-*-freebsd-static-x64.tar.gz` |
+
+    The static Linux and FreeBSD builds link all dependencies at compile time, so they run on systems without a matching libc version installed.
+
+    ### File naming convention
+
+    Release archives follow this pattern:
+
+    ```text
+    xmrig-<version>-<os>[-static]-<arch>.<ext>
+    ```
+
+    For example: `xmrig-6.26.0-mo2-linux-x64.tar.gz`
+
+    ### Installation steps
+
+    <Tabs>
+      <Tab title="Linux / macOS">
+        ```bash
+        # Extract the archive
+        tar -xzf xmrig-*-linux-x64.tar.gz
+
+        # Enter the extracted directory
+        cd xmrig-*
+
+        # Edit config.json, then run
+        sudo ./xmrig
+        ```
+      </Tab>
+      <Tab title="Windows">
+        1. Extract the `.zip` archive using File Explorer or a tool such as 7-Zip.
+        2. Open the extracted folder.
+        3. Edit `config.json` to set your wallet address.
+        4. Right-click `xmrig.exe` and choose **Run as administrator**.
+      </Tab>
+      <Tab title="FreeBSD">
+        ```sh
+        # Extract the archive
+        tar -xzf xmrig-*-freebsd-static-x64.tar.gz
+
+        # Enter the extracted directory
+        cd xmrig-*
+
+        # Edit config.json, then run
+        sudo ./xmrig
+        ```
+      </Tab>
+    </Tabs>
+
+    <Note>
+      The CUDA backend for NVIDIA GPUs is a separate external plugin. It is not included in the main binary archive. Download it from the [xmrig-cuda releases page](https://github.com/MoneroOcean/xmrig-cuda/releases) and place the plugin file in the same directory as `xmrig`.
+    </Note>
+  </Tab>
+
+  <Tab title="Build from source">
+    ## Build from source
+
+    Building from source lets you control which backends and features are compiled in. MO-XMRig uses CMake as its build system.
+
+    For complete, platform-specific build instructions, see the [build from source guide](/guides/build-from-source).
+
+    ### Prerequisites
+
+    - CMake 3.1 or later
+    - A C++17-capable compiler (GCC, Clang, or MSVC)
+    - libuv 1.x
+    - OpenSSL (optional, required for TLS pool connections)
+
+    ### Basic build
+
+    ```bash
+    git clone https://github.com/AevronLabs/MO-xmrig.git
+    cd MO-xmrig
+    mkdir build && cd build
+    cmake ..
+    make -j$(nproc)
+    ```
+
+    The resulting `xmrig` binary is in the `build/` directory.
+
+    ### CMake build flags
+
+    Pass these flags to `cmake` to customize the build:
+
+    | Flag | Default | Description |
+    | ---- | ------- | ----------- |
+    | `-DWITH_OPENCL=OFF` | `ON` | Disable the OpenCL backend |
+    | `-DWITH_CUDA=OFF` | `ON` | Disable the CUDA plugin interface |
+    | `-DWITH_HWLOC=OFF` | `ON` | Disable hardware locality (hwloc) support |
+    | `-DWITH_TLS=OFF` | `ON` | Disable TLS/SSL support |
+    | `-DWITH_ASM=OFF` | `ON` | Disable assembly optimizations |
+    | `-DWITH_RANDOMX=OFF` | `ON` | Disable the RandomX algorithm |
+    | `-DWITH_CN_LITE=OFF` | `ON` | Disable CryptoNight-Lite variants |
+    | `-DWITH_CN_HEAVY=OFF` | `ON` | Disable CryptoNight-Heavy variants |
+    | `-DWITH_CN_PICO=OFF` | `ON` | Disable CryptoNight-Pico variants |
+    | `-DWITH_ARGON2=OFF` | `ON` | Disable Argon2 algorithms |
+    | `-DWITH_KAWPOW=OFF` | `ON` | Disable KawPow algorithm |
+    | `-DWITH_GHOSTRIDER=OFF` | `ON` | Disable GhostRider algorithm |
+    | `-DWITH_HTTP=OFF` | `ON` | Disable the HTTP API |
+
+    Example — build with CPU only, no GPU backends, no TLS:
+
+    ```bash
+    cmake .. -DWITH_OPENCL=OFF -DWITH_CUDA=OFF -DWITH_TLS=OFF
+    make -j$(nproc)
+    ```
+
+    <Note>
+      The CUDA plugin is an external component even when building from source. It is compiled separately from the [xmrig-cuda repository](https://github.com/MoneroOcean/xmrig-cuda) and loaded at runtime via the `cuda.loader` path in `config.json`.
+    </Note>
+  </Tab>
+</Tabs>

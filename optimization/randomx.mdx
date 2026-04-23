@@ -1,0 +1,192 @@
+---
+title: "Optimize RandomX hashrate: mode, NUMA, MSR, prefetch"
+description: "Tune every RandomX config option — mode, huge pages, MSR, NUMA, and scratchpad prefetch — to squeeze the most hashrate from your CPU."
+---
+
+RandomX is the proof-of-work algorithm used by Monero. It is a CPU-focused algorithm designed to be ASIC-resistant by keeping the entire dataset in RAM and stressing memory bandwidth, branch prediction, and floating-point throughput. Because RandomX is so sensitive to memory subsystem behavior, the options in the `randomx` config object have a large impact on achievable hashrate.
+
+## Config object
+
+The full `randomx` section from `config.json`:
+
+```json
+"randomx": {
+    "init": -1,
+    "init-avx2": 0,
+    "mode": "auto",
+    "1gb-pages": false,
+    "rdmsr": true,
+    "wrmsr": true,
+    "cache_qos": false,
+    "numa": true,
+    "scratchpad_prefetch_mode": 1
+}
+```
+
+## Options reference
+
+### `mode`
+
+Controls how much RAM the RandomX dataset occupies and how the miner initializes it.
+
+| Value | Memory | Notes |
+|-------|--------|-------|
+| `"auto"` | 2 GB | Uses fast mode when enough RAM is free; falls back to light |
+| `"fast"` | 2 GB | Maximum hashrate; requires ~2 GB free RAM per mining instance |
+| `"light"` | 256 MB | Lower hashrate; useful for low-memory systems or testing |
+
+<Tip>
+  Use `"fast"` or `"auto"` on any machine with at least 3 GB of free RAM. The `"light"` mode can reduce hashrate by 50% or more and is only recommended when you cannot allocate the full dataset.
+</Tip>
+
+---
+
+### `init`
+
+Number of threads used to initialize the RandomX dataset at startup.
+
+| Value | Behavior |
+|-------|----------|
+| `-1` | Auto-detect (recommended) |
+| `N > 0` | Use exactly N threads |
+
+Dataset initialization with many threads can take 2–5 minutes. Setting `init` to 60–75% of your physical core count speeds this up without starving the OS.
+
+---
+
+### `init-avx2`
+
+Whether to use AVX2 instructions during dataset initialization for a faster init on supported CPUs.
+
+| Value | Behavior |
+|-------|----------|
+| `0` | Disabled (default) |
+| `-1` | Auto-detect |
+| `1` | Force-enable on any CPU that supports AVX2 |
+
+---
+
+### `1gb-pages`
+
+Use 1 GB huge pages for the RandomX dataset instead of the default 2 MB huge pages. **Linux only.**
+
+```json
+"1gb-pages": true
+```
+
+Enabling 1 GB pages reduces TLB pressure on the 2 GB dataset and typically adds **1–3% hashrate**. You must allocate 1 GB pages before starting the miner. See [Enable huge pages](/optimization/hugepages) for setup instructions.
+
+---
+
+### `wrmsr` and `rdmsr`
+
+Controls the MSR (Model-Specific Register) modification that disables hardware prefetchers and can add **up to 15% hashrate** on RandomX.
+
+| Option | Default | Effect |
+|--------|---------|--------|
+| `wrmsr` | `true` | Write MSR values on startup to disable prefetchers |
+| `rdmsr` | `true` | Read and restore original MSR values on miner exit |
+
+<Warning>
+  MSR writes require root on Linux and use the WinRing0 driver on Windows. On Linux kernel 5.9 and later, you must also set `msr.allow_writes=on`. See [MSR optimization](/optimization/msr) for full setup steps.
+</Warning>
+
+You can also pass explicit register values instead of `true` for advanced control:
+
+```json
+"wrmsr": ["0x1a4:0x6"]
+```
+
+See [MSR optimization](/optimization/msr) for CPU-specific presets.
+
+---
+
+### `cache_qos`
+
+Enables Intel Cache Allocation Technology (CAT) / AMD Cache QoS to give mining threads a dedicated cache partition.
+
+```json
+"cache_qos": true
+```
+
+This option is most useful when you mine on a **subset of cores** (for example, leaving some cores free for other workloads). It stabilizes hashrate at the cost of a small reduction in peak throughput. On a dedicated mining machine where all cores mine, leave this `false`.
+
+---
+
+### `numa`
+
+Enables NUMA-aware dataset and scratchpad allocation so that each CPU socket accesses its own local memory.
+
+```json
+"numa": true
+```
+
+This setting improves hashrate on **multi-socket servers** and on first- and second-generation Ryzen Threadripper systems where the memory topology is NUMA. Leave it `true` unless you are debugging a specific allocation issue.
+
+---
+
+### `scratchpad_prefetch_mode`
+
+Selects the instruction used to prefetch scratchpad data in the inner RandomX loop.
+
+| Value | Instruction | Notes |
+|-------|-------------|-------|
+| `0` | None | Disabled; slowest |
+| `1` | `prefetcht0` | Default; fastest on most CPUs |
+| `2` | `prefetchnta` | Slightly faster on Coffee Lake and some other Intel microarchitectures |
+| `3` | `mov` | Alternative for CPUs where prefetch instructions stall |
+
+Start with `1`. Try `2` if you have a Coffee Lake or Comet Lake Intel CPU and want to squeeze out a small additional gain.
+
+## BIOS settings for Intel CPUs
+
+On Intel systems you should disable two prefetcher options in the BIOS to let the MSR mod and the miner's own prefetch logic work without interference:
+
+- **Hardware prefetcher** — disable
+- **Adjacent cacheline prefetch** — disable
+
+These settings are usually found under **Advanced → CPU Configuration → CPU Power Management** or a similar menu. The exact path depends on your motherboard firmware.
+
+<Note>
+  These BIOS changes are only effective on Intel CPUs. AMD CPUs manage prefetching differently and do not expose the same BIOS knobs.
+</Note>
+
+## Architecture notes
+
+<AccordionGroup>
+  <Accordion title="AMD Zen2 / Zen3">
+    Zen2 and Zen3 benefit heavily from MSR mod (`wrmsr: true`) and from `numa: true` on Threadripper platforms. Use `scratchpad_prefetch_mode: 1`. The `init-avx2` option can be set to `-1` to auto-enable AVX2 initialization.
+  </Accordion>
+  <Accordion title="Intel (Coffee Lake, Rocket Lake, Alder Lake)">
+    Disable hardware prefetchers in BIOS. Try `scratchpad_prefetch_mode: 2` for Coffee Lake. MSR mod writes `0x1a4:0xf` to disable all four prefetcher types. Set `wrmsr: true` and `rdmsr: true`.
+  </Accordion>
+  <Accordion title="ARM (AArch64 / Apple Silicon)">
+    MSR mod does not apply to ARM. Huge pages work on Linux ARM with `huge-pages: true` in the `cpu` section. The `1gb-pages` option is supported on ARMv8. Set `scratchpad_prefetch_mode: 1`.
+  </Accordion>
+</AccordionGroup>
+
+## Maximum performance checklist
+
+<Steps>
+  <Step title="Set mode to fast">
+    Use `"mode": "fast"` on machines with enough RAM, or leave `"mode": "auto"` to let the miner decide.
+  </Step>
+  <Step title="Enable huge pages">
+    Set `"huge-pages": true` in the `cpu` section and allocate 2 MB huge pages before starting. See [Enable huge pages](/optimization/hugepages).
+  </Step>
+  <Step title="Enable 1 GB pages (Linux)">
+    Run `scripts/enable_1gb_pages.sh` as root and set `"1gb-pages": true` for an additional 1–3% gain.
+  </Step>
+  <Step title="Enable MSR mod">
+    Keep `"wrmsr": true` and `"rdmsr": true`. On Linux kernel 5.9+, run `scripts/randomx_boost.sh` as root first, or load the `msr` module with `allow_writes=on`.
+  </Step>
+  <Step title="Tune BIOS (Intel only)">
+    Disable hardware prefetcher and adjacent cacheline prefetch in BIOS.
+  </Step>
+  <Step title="Check NUMA">
+    Keep `"numa": true` on multi-socket servers or Threadripper systems. It is safe to leave on for single-socket systems too.
+  </Step>
+  <Step title="Tune scratchpad prefetch">
+    Leave `"scratchpad_prefetch_mode": 1`. Try `2` if you have a Coffee Lake Intel CPU.
+  </Step>
+</Steps>

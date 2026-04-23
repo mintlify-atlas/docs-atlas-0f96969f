@@ -1,0 +1,181 @@
+---
+title: "MO-XMRig command-line flags: complete options reference"
+description: "Full reference for every MO-XMRig command-line flag grouped by category — pool, CPU, RandomX, GPU, API, and benchmark — with example invocations."
+---
+
+You can configure MO-XMRig entirely through command-line flags, entirely through `config.json`, or by mixing both. Flags passed on the command line always override the corresponding values in the config file, which makes them useful for scripting or quick tests without editing any files. Settings that are not covered by a flag (such as per-algorithm CPU thread profiles) must be set in `config.json`.
+
+## Pool / Mining
+
+| Flag | Argument | Description |
+|------|----------|-------------|
+| `--url` | `host:port` | Pool URL. Can be specified multiple times to configure failover pools. |
+| `--user` | `address` | Wallet address or username sent to the pool. |
+| `--pass` | `password` | Pool password. Most pools accept any string; MoneroOcean uses `x`. |
+| `--userpass` | `user:pass` | Combined user and password in `user:pass` format. |
+| `--algo` | `name` | Mining algorithm (e.g., `rx/0`, `cn/r`). Applied to all pools that do not already have `algo` set. See [Algorithms](/configuration/algorithms) for the full list. |
+| `--coin` | `name` | Coin shortcut (e.g., `monero`, `arqma`). Lets the miner auto-select the right algorithm for that coin, including across hard forks. |
+| `--rig-id` | `name` | Rig name reported to the pool for identification in the pool dashboard. |
+| `--keepalive` | — | Send keepalive pings to prevent the pool from dropping idle connections. |
+| `--nicehash` | — | Enable NiceHash mode (fixed-difficulty shares). |
+| `--tls` | — | Enable TLS encryption for pool connections. |
+| `--tls-fingerprint` | `hex` | Require the pool's TLS certificate to match this SHA-256 fingerprint. |
+| `--proxy` | `host:port` | SOCKS5 proxy address for pool connections (useful for Tor). |
+| `--retries` | `N` | Connection retry count before failing over to the next pool (default: `5`). |
+| `--retry-pause` | `N` | Seconds to wait between retries (default: `5`). |
+| `--donate-level` | `N` | Developer donation percentage 0–100 (default: `0`). Persistent — requires restart. |
+| `--donate-over-proxy` | `N` | Donation percentage when behind a proxy (default: `0`). |
+
+## CPU
+
+| Flag | Argument | Description |
+|------|----------|-------------|
+| `--no-cpu` | — | Disable the CPU backend entirely (use with GPU-only setups). |
+| `--cpu-max-threads-hint` | `N` | Limit auto-configured CPU threads to `N` percent of logical cores (default: `100`). |
+| `--cpu-priority` | `1–5` | Thread priority: `1` = lowest, `5` = highest. Values above `2` may make the system unresponsive. |
+| `--cpu-affinity` | `mask` | Hexadecimal CPU affinity bitmask (e.g., `0x3` pins to cores 0 and 1). |
+| `--no-huge-pages` | — | Disable 2 MB hugepage allocations for scratchpads. |
+| `--huge-pages-jit` | — | Allocate RandomX JIT code on huge pages (small Ryzen boost, may cause instability). |
+| `--cpu-memory-pool` | `N` | Reserve `N` 2 MB hugepages in a persistent memory pool for algorithm switching. |
+| `--cpu-no-yield` | — | Disable CPU yielding for maximum hashrate at the cost of system responsiveness. |
+| `--argon2-impl` | `name` | Override Argon2 implementation: `x86_64`, `SSE2`, `SSSE3`, `XOP`, `AVX2`, `AVX-512F`. Persistent — requires restart. |
+| `--asm` | `name` | ASM optimization path: `auto`, `intel`, `ryzen`, or `bulldozer`. |
+| `--threads` | `N` | Thread count (legacy option; prefer `--cpu-max-threads-hint`). |
+
+## RandomX
+
+| Flag | Argument | Description |
+|------|----------|-------------|
+| `--randomx-mode` | `mode` | RandomX mode: `auto`, `fast` (2 GB), or `light` (256 MB). |
+| `--randomx-1gb-pages` | — | Use 1 GB hugepages for the RandomX dataset (Linux only, 1–3% speedup). |
+| `--randomx-wrmsr` | `[value]` | Apply MSR register tweaks (up to 15% speedup). Requires root. On Linux kernel 5.9+, `msr.allow_writes=on` must be set. |
+| `--randomx-no-rdmsr` | — | Do not restore MSR registers on exit. |
+| `--randomx-cache-qos` | — | Enable Cache QoS to stabilize hashrate when using a subset of cores. |
+| `--randomx-init` | `N` | Thread count for RandomX dataset initialization (`-1` = auto). |
+| `--randomx-no-numa` | — | Disable NUMA-aware memory allocation. |
+
+## GPU — OpenCL
+
+| Flag | Argument | Description |
+|------|----------|-------------|
+| `--opencl` | — | Enable the OpenCL backend. |
+| `--opencl-devices` | `list` | Comma-separated list of OpenCL device indices to use (e.g., `0,1,2`). Enables OpenCL implicitly. |
+| `--opencl-platform` | `name/N` | OpenCL platform name (partial match, e.g., `AMD`) or index number. Persistent — requires restart. |
+| `--opencl-loader` | `path` | Path to the OpenCL ICD loader library. Persistent — requires restart. |
+| `--opencl-no-cache` | — | Disable OpenCL kernel caching. |
+
+## GPU — CUDA
+
+| Flag | Argument | Description |
+|------|----------|-------------|
+| `--cuda` | — | Enable the CUDA backend. |
+| `--cuda-loader` | `path` | Path to the `xmrig-cuda` plugin library. |
+| `--cuda-devices` | `list` | Comma-separated CUDA device indices to use. Enables CUDA implicitly. |
+| `--cuda-bfactor-hint` | `N` | CUDA bfactor hint for tuning kernel launch parameters. |
+| `--cuda-bsleep-hint` | `N` | CUDA bsleep hint (microseconds of sleep between kernel launches). |
+| `--no-nvml` | — | Disable NVIDIA Management Library (disables GPU health monitoring). |
+
+## API / HTTP
+
+| Flag | Argument | Description |
+|------|----------|-------------|
+| `--api-id` | `string` | Set the miner ID returned in API responses. |
+| `--api-worker-id` | `string` | Set the worker name returned in API responses. |
+| `--http-enabled` | — | Enable the HTTP API server. |
+| `--http-host` | `host` | Address to bind the HTTP server to (default: `127.0.0.1`). |
+| `--http-port` | `N` | Port for the HTTP server. Implies `--http-enabled`. |
+| `--http-access-token` | `token` | Bearer token required for all API requests. Implies `--http-enabled`. |
+| `--http-no-restricted` | — | Allow the unrestricted API (remote config read/write). Implies `--http-enabled`. |
+
+## Benchmark
+
+| Flag | Argument | Description |
+|------|----------|-------------|
+| `--bench` | `size` | Run a benchmark for `size` hashes and exit. |
+| `--stress` | — | Run a continuous stress test using the benchmark pool. |
+| `--submit` | — | Submit benchmark results to the xmrig.com leaderboard after completion. |
+| `--verify` | `id` | Verify a previously submitted benchmark result by ID. |
+| `--seed` | `hex` | Fixed seed for the benchmark (for reproducible results). |
+| `--hash` | `hex` | Expected hash for benchmark verification. |
+
+## Misc
+
+| Flag | Argument | Description |
+|------|----------|-------------|
+| `--background` | — | Run as a background process (daemon). Persistent — requires restart. |
+| `--log-file` | `path` | Write log output to a file. |
+| `--syslog` | — | Send log output to syslog (Linux/macOS). |
+| `--verbose` | — | Increase log verbosity. Can be specified multiple times. |
+| `--no-color` | — | Disable colored console output. |
+| `--title` | `string` | Set a custom terminal window title. `--no-title` disables the title entirely. |
+| `--no-title` | — | Disable hashrate display in the terminal window title. |
+| `--pause-on-battery` | — | Pause mining when running on battery power (Windows/macOS). |
+| `--pause-on-active` | `seconds` | Pause mining when the system is active; resume after `seconds` of idle time. |
+| `--print-time` | `N` | Hashrate report interval in seconds (default: `60`). |
+| `--health-print-time` | `N` | GPU health report interval in seconds (requires ADL/NVML). |
+| `--rebench-algo` | — | Re-benchmark algorithms on startup (MoneroOcean feature). |
+| `--bench-algo-time` | `N` | Seconds per algorithm during rebench (default: `20`). |
+| `--no-dmi` | — | Disable DMI/SMBIOS hardware info reading. |
+| `--config` | `path` | Path to the config file (default: `config.json` in the current directory). |
+| `--data-dir` | `path` | Directory used to store miner data files. |
+| `--ipv4` | — | Prefer IPv4 for DNS resolution. |
+| `--ipv6` | — | Prefer IPv6 for DNS resolution. |
+| `--dns-ttl` | `N` | DNS cache TTL in seconds. |
+| `--user-agent` | `string` | Custom User-Agent string sent to the pool. |
+| `--dry-run` | — | Load configuration, print a summary, then exit without mining. |
+
+## Example invocations
+
+<CodeGroup>
+
+```bash MoneroOcean (CPU only)
+./xmrig \
+  --url gulf.moneroocean.stream:10128 \
+  --user YOUR_WALLET_ADDRESS \
+  --pass x
+```
+
+```bash MoneroOcean with TLS
+./xmrig \
+  --url gulf.moneroocean.stream:10443 \
+  --user YOUR_WALLET_ADDRESS \
+  --pass x \
+  --tls
+```
+
+```bash CPU + OpenCL (AMD)
+./xmrig \
+  --url gulf.moneroocean.stream:10128 \
+  --user YOUR_WALLET_ADDRESS \
+  --pass x \
+  --opencl
+```
+
+```bash CPU + CUDA (NVIDIA)
+./xmrig \
+  --url gulf.moneroocean.stream:10128 \
+  --user YOUR_WALLET_ADDRESS \
+  --pass x \
+  --cuda
+```
+
+```bash Limit CPU usage to 50% with HTTP API
+./xmrig \
+  --url gulf.moneroocean.stream:10128 \
+  --user YOUR_WALLET_ADDRESS \
+  --pass x \
+  --cpu-max-threads-hint 50 \
+  --http-port 44444 \
+  --http-access-token mysecret \
+  --http-no-restricted
+```
+
+```bash Use a custom config file
+./xmrig --config /etc/xmrig/config.json
+```
+
+</CodeGroup>
+
+<Tip>
+You can combine `--config` with additional flags. The flags override the values in the config file, so you can keep a base config for your setup and use flags for per-session overrides.
+</Tip>

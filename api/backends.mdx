@@ -1,0 +1,285 @@
+---
+title: "GET /2/backends — CPU, OpenCL, and CUDA backend metrics"
+description: "Query per-backend type, enabled state, algorithm, hashrate, thread details, and GPU device health including temperature and power usage."
+---
+
+`GET /2/backends` returns an array of backend objects — one for each compiled-in backend (CPU, OpenCL, CUDA). Each object reports whether the backend is enabled, which algorithm it is running, its aggregate hashrate, and per-thread or per-device details. The endpoint is available in restricted mode and requires no authentication.
+
+## Request
+
+```bash
+curl -s http://127.0.0.1:44444/2/backends
+```
+
+The response is a JSON array. Disabled backends are included but contain only their `type`, `enabled`, `algo`, and `profile` fields.
+
+## CPU backend
+
+```json
+[
+  {
+    "type": "cpu",
+    "enabled": true,
+    "algo": "rx/0",
+    "profile": "rx",
+    "hw-aes": true,
+    "priority": -1,
+    "msr": true,
+    "asm": "intel",
+    "hugepages": [128, 128],
+    "memory": 2097152,
+    "hashrate": {
+      "total": [3420.1, 3418.7, 3415.2],
+      "highest": 3445.0
+    },
+    "threads": [
+      {
+        "intensity": 1,
+        "affinity": 0,
+        "av": 1,
+        "hashrate": [855.2, 854.6, 853.8]
+      },
+      {
+        "intensity": 1,
+        "affinity": 1,
+        "av": 1,
+        "hashrate": [855.3, 855.0, 854.1]
+      }
+    ]
+  }
+]
+```
+
+### CPU backend fields
+
+<ResponseField name="type" type="string">
+  Always `"cpu"` for the CPU backend.
+</ResponseField>
+
+<ResponseField name="enabled" type="boolean">
+  Whether the CPU backend is active.
+</ResponseField>
+
+<ResponseField name="algo" type="string">
+  Currently active algorithm (e.g. `"rx/0"`, `"cn/r"`).
+</ResponseField>
+
+<ResponseField name="profile" type="string">
+  Active CPU profile name from the configuration.
+</ResponseField>
+
+<ResponseField name="hw-aes" type="boolean">
+  Whether hardware AES-NI is in use. `false` means software AES fallback.
+</ResponseField>
+
+<ResponseField name="priority" type="integer">
+  Thread scheduling priority. `-1` means the system default.
+</ResponseField>
+
+<ResponseField name="msr" type="boolean">
+  Whether MSR (model-specific register) tweaks are active for RandomX optimization.
+</ResponseField>
+
+<ResponseField name="asm" type="string | boolean">
+  Active ASM optimization profile (e.g. `"intel"`, `"ryzen"`, `"bulldozer"`). `false` when ASM is disabled.
+</ResponseField>
+
+<ResponseField name="hugepages" type="array[integer]">
+  Two-element array: `[allocated, total_requested]` huge pages.
+</ResponseField>
+
+<ResponseField name="memory" type="integer">
+  Total scratchpad memory in use across all threads, in bytes.
+</ResponseField>
+
+<ResponseField name="hashrate" type="object">
+  Aggregate hashrate object with `total` (10s, 60s, 15m averages) and `highest` (peak H/s since startup).
+</ResponseField>
+
+<ResponseField name="threads" type="array[object]">
+  Per-thread detail array. Each thread includes:
+
+  <Expandable title="Thread fields">
+    <ResponseField name="intensity" type="integer">
+      Number of parallel hashes computed per thread iteration (scratchpad multiplier).
+    </ResponseField>
+    <ResponseField name="affinity" type="integer">
+      CPU core the thread is pinned to. `-1` means no affinity set.
+    </ResponseField>
+    <ResponseField name="av" type="integer">
+      Algorithm variant index used by this thread.
+    </ResponseField>
+    <ResponseField name="hashrate" type="array[number]">
+      This thread's 10s, 60s, and 15-minute hashrate averages.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## OpenCL backend
+
+The OpenCL backend object includes a `platform` field and a `threads` array where each element combines thread configuration with device information:
+
+```json
+{
+  "type": "opencl",
+  "enabled": true,
+  "algo": "rx/0",
+  "profile": "rx",
+  "platform": {
+    "index": 0,
+    "profile": "FULL_PROFILE",
+    "version": "OpenCL 2.0 AMD-APP (3004.6)",
+    "name": "AMD Accelerated Parallel Processing",
+    "vendor": "Advanced Micro Devices, Inc.",
+    "extensions": "cl_khr_icd cl_amd_event_callback"
+  },
+  "hashrate": {
+    "total": [1820.5, 1819.3, 1817.8],
+    "highest": 1835.0
+  },
+  "threads": [
+    {
+      "index": 0,
+      "intensity": 1024,
+      "worksize": 8,
+      "affinity": -1,
+      "hashrate": [1820.5, 1819.3, 1817.8],
+      "board": "Radeon RX 580 Series",
+      "name": "gfx803",
+      "bus_id": "0000:01:00.0",
+      "cu": 36,
+      "global_mem": 8589934592,
+      "health": {
+        "temperature": 72,
+        "power": 145,
+        "clock": 1340,
+        "mem_clock": 2000,
+        "rpm": 2400
+      }
+    }
+  ]
+}
+```
+
+### OpenCL-specific fields
+
+<ResponseField name="platform" type="object">
+  OpenCL platform descriptor. Includes `index`, `profile`, `version`, `name`, `vendor`, and `extensions`.
+</ResponseField>
+
+<ResponseField name="threads[].board" type="string">
+  Marketing name of the GPU board (e.g. `"Radeon RX 580 Series"`).
+</ResponseField>
+
+<ResponseField name="threads[].name" type="string">
+  GPU architecture codename (e.g. `"gfx803"`).
+</ResponseField>
+
+<ResponseField name="threads[].bus_id" type="string">
+  PCI bus address in `DDDD:BB:DD.F` format.
+</ResponseField>
+
+<ResponseField name="threads[].cu" type="integer">
+  Number of compute units on the device.
+</ResponseField>
+
+<ResponseField name="threads[].global_mem" type="integer">
+  Total global memory on the device in bytes.
+</ResponseField>
+
+<ResponseField name="threads[].health" type="object">
+  Present when ADL (AMD Display Library) is available. Contains `temperature` (°C), `power` (W), `clock` (MHz core), `mem_clock` (MHz memory), and `rpm` (fan speed).
+</ResponseField>
+
+## CUDA backend
+
+The CUDA backend object includes a `versions` field and per-device details via the NVML library:
+
+```json
+{
+  "type": "cuda",
+  "enabled": true,
+  "algo": "rx/0",
+  "profile": "rx",
+  "versions": {
+    "cuda-runtime": "11.4",
+    "cuda-driver": "11.4",
+    "plugin": "6.18.0",
+    "nvml": "11.4",
+    "driver": "470.82.01"
+  },
+  "hashrate": {
+    "total": [2140.8, 2139.5, 2137.0],
+    "highest": 2160.0
+  },
+  "threads": [
+    {
+      "index": 0,
+      "threads": 32,
+      "blocks": 112,
+      "bfactor": 6,
+      "bsleep": 25,
+      "affinity": -1,
+      "hashrate": [2140.8, 2139.5, 2137.0],
+      "name": "NVIDIA GeForce RTX 3070",
+      "bus_id": "0000:01:00.0",
+      "smx": 46,
+      "arch": 86,
+      "global_mem": 8589934592,
+      "clock": 1725,
+      "memory_clock": 7001,
+      "health": {
+        "temperature": 68,
+        "power": 180,
+        "clock": 1720,
+        "mem_clock": 6994,
+        "fan_speed": [45]
+      }
+    }
+  ]
+}
+```
+
+### CUDA-specific fields
+
+<ResponseField name="versions" type="object">
+  Library versions. Includes `cuda-runtime`, `cuda-driver`, `plugin` (CUDA plugin version), and — when NVML is available — `nvml` and `driver`.
+</ResponseField>
+
+<ResponseField name="threads[].smx" type="integer">
+  Number of streaming multiprocessors on the device.
+</ResponseField>
+
+<ResponseField name="threads[].arch" type="integer">
+  CUDA compute capability as an integer (e.g. `86` = compute 8.6).
+</ResponseField>
+
+<ResponseField name="threads[].global_mem" type="integer">
+  Total GPU memory in bytes.
+</ResponseField>
+
+<ResponseField name="threads[].clock" type="integer">
+  Base GPU clock in MHz.
+</ResponseField>
+
+<ResponseField name="threads[].memory_clock" type="integer">
+  Memory clock in MHz.
+</ResponseField>
+
+<ResponseField name="threads[].health" type="object">
+  Present when NVML is available. Contains `temperature` (°C), `power` (W), `clock` (MHz), `mem_clock` (MHz), and `fan_speed` (array of per-fan percentage values).
+</ResponseField>
+
+## GET /2/dmi
+
+`GET /2/dmi` returns SMBIOS/DMI hardware data: CPU information and memory module details. It is useful for inventorying the host machine without SSH access.
+
+```bash
+curl -s http://127.0.0.1:44444/2/dmi
+```
+
+<Note>
+  DMI support was added in v6.8.0. You can disable it with `--no-dmi` on the command line or by setting `"dmi": false` in `config.json`. When disabled, the endpoint returns `404 Not Found`.
+</Note>
+
+The response includes arrays for detected CPU sockets and memory modules, each with vendor, part number, speed, and size information as reported by the system firmware.

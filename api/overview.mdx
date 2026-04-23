@@ -1,0 +1,103 @@
+---
+title: "MO-XMRig HTTP REST API: overview, setup, and endpoints"
+description: "Enable and configure the built-in HTTP REST API to monitor hashrate, query backends, and remotely update your miner configuration."
+---
+
+MO-XMRig ships a lightweight HTTP REST API that lets you monitor miner status, inspect backend performance, and update configuration — all over a local TCP connection. The API is disabled by default. You enable it by setting `"enabled": true` in the `http` section of `config.json` and choosing a port.
+
+<Note>
+  The HTTP API requires the miner to be built with HTTP support (`-DWITH_HTTP=ON`). Official pre-built binaries from the [releases page](https://github.com/AevronLabs/MO-xmrig/releases) include it.
+</Note>
+
+## Configuration
+
+Add or update the `api` and `http` sections in your `config.json`:
+
+```json config.json
+"api": {
+    "id": null,
+    "worker-id": null
+},
+"http": {
+    "enabled": false,
+    "host": "127.0.0.1",
+    "port": 0,
+    "access-token": null,
+    "restricted": true
+}
+```
+
+### `http` fields
+
+<ResponseField name="enabled" type="boolean" required>
+  Set to `true` to start the HTTP server. The API is completely inactive when `false`.
+</ResponseField>
+
+<ResponseField name="host" type="string">
+  The interface address the server binds to. Defaults to `"127.0.0.1"` (loopback only). Use `"0.0.0.0"` to accept connections from all IPv4 interfaces, or `"::"` to accept IPv4 and IPv6.
+</ResponseField>
+
+<ResponseField name="port" type="integer">
+  TCP port number. `0` means the OS assigns a random available port; the chosen port is printed in the miner log at startup.
+</ResponseField>
+
+<ResponseField name="access-token" type="string | null">
+  Bearer token used to authenticate requests. Set a long random string here. When `null`, the API accepts requests without a token (safe only on loopback).
+</ResponseField>
+
+<ResponseField name="restricted" type="boolean">
+  When `true` (default), remote callers cannot read or modify the miner's configuration. Set to `false` to enable `GET /1/config` and `PUT /1/config`.
+</ResponseField>
+
+### `api` fields
+
+<ResponseField name="id" type="string | null">
+  A fixed miner ID returned in every API response. When `null`, the miner derives an ID automatically from the MAC address and HTTP port using a Keccak hash.
+</ResponseField>
+
+<ResponseField name="worker-id" type="string | null">
+  Human-readable worker name returned in summary responses. When `null`, the miner uses the system hostname.
+</ResponseField>
+
+## Command-line equivalents
+
+You can set every API option on the command line instead of editing `config.json`:
+
+| Flag | Equivalent config key |
+|---|---|
+| `--http-enabled` | `http.enabled: true` |
+| `--http-host <addr>` | `http.host` |
+| `--http-port <port>` | `http.port` |
+| `--http-access-token <token>` | `http.access-token` |
+| `--http-no-restricted` | `http.restricted: false` |
+| `--api-id <id>` | `api.id` |
+| `--api-worker-id <name>` | `api.worker-id` |
+
+## Authentication
+
+When `access-token` is set, include it as a Bearer token in the `Authorization` header of every request:
+
+```bash
+curl -s -H "Authorization: Bearer SECRET" http://127.0.0.1:44444/1/summary
+```
+
+Requests without a valid token receive a `401 Unauthorized` response. Requests to unrestricted endpoints (`/1/summary`, `/1/threads`, `/2/backends`, `/2/dmi`) succeed without a token even when `restricted: true`.
+
+<Warning>
+  Never set `"restricted": false` and expose the API to the internet without an `access-token`. Anyone who can reach the port can read your pool credentials and rewrite your configuration.
+</Warning>
+
+## Available endpoints
+
+| Endpoint | Method | Auth required | Description |
+|---|---|---|---|
+| `/1/summary` | GET | No | Miner status, hashrate, and connection info |
+| `/1/threads` | GET | No | Per-thread hashrate and settings |
+| `/1/config` | GET | Yes (unrestricted) | Full current `config.json` content |
+| `/1/config` | PUT | Yes (unrestricted) | Replace the current configuration |
+| `/2/backends` | GET | No | Per-backend type and device metrics |
+| `/2/dmi` | GET | No | DMI/SMBIOS hardware information |
+
+<Note>
+  "Auth required" means the endpoint also requires `"restricted": false` in addition to a valid `access-token`.
+</Note>

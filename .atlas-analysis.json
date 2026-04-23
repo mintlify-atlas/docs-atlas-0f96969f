@@ -1,0 +1,111 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "MO-XMRig",
+  "projectDescription": "A high-performance, open-source CPU/GPU miner for Monero and other CryptoNight/RandomX cryptocurrencies, optimized for MoneroOcean pool with automatic algorithm switching.",
+  "theme": "aspen",
+  "primaryColor": "#5d6975",
+  "lightColor": "#b1bdc3",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/config-file",
+              "configuration/command-line",
+              "configuration/pools",
+              "configuration/algorithms"
+            ]
+          },
+          {
+            "group": "Mining Backends",
+            "pages": [
+              "backends/cpu",
+              "backends/opencl",
+              "backends/cuda"
+            ]
+          },
+          {
+            "group": "Optimization",
+            "pages": [
+              "optimization/randomx",
+              "optimization/hugepages",
+              "optimization/msr"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/benchmark",
+              "guides/solo-mining",
+              "guides/build-from-source",
+              "guides/troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "HTTP API",
+            "pages": [
+              "api/overview",
+              "api/summary",
+              "api/config",
+              "api/backends"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-algorithm CPU/GPU mining: RandomX, CryptoNight, Argon2, KawPow, GhostRider",
+    "MoneroOcean pool integration with automatic algorithm switching for maximum profitability",
+    "Zero donation level (compared to 1% in upstream XMRig)",
+    "Cross-platform support: Windows, Linux, macOS, FreeBSD, Haiku",
+    "Multi-architecture support: x86/x64, ARMv7/ARMv8, RISC-V",
+    "GPU backends: OpenCL (AMD) and CUDA (NVIDIA via plugin)",
+    "MSR register optimization for up to 15% hashrate boost on RandomX",
+    "Huge pages support (2MB and 1GB) for improved performance",
+    "HTTP REST API for monitoring and remote configuration",
+    "NUMA-aware thread scheduling for multi-CPU servers",
+    "Embedded benchmark and stress-test mode",
+    "TLS/SSL support for secure pool connections"
+  ],
+  "publicApiSurface": [
+    "GET /1/summary — miner summary with hashrate, uptime, and connection info",
+    "GET /1/threads — detailed per-thread mining statistics",
+    "GET /1/config — current miner configuration (restricted)",
+    "PUT /1/config — update miner configuration at runtime (restricted)",
+    "GET /2/backends — CPU/OpenCL/CUDA backend details",
+    "GET /2/dmi — DMI/SMBIOS hardware information",
+    "--algo (-a) — mining algorithm selection",
+    "--url — pool URL",
+    "--user — wallet address / username",
+    "--pass — pool password",
+    "--cpu-max-threads-hint — CPU thread count percentage hint",
+    "--randomx-mode — RandomX mode (auto/fast/light)",
+    "--randomx-wrmsr — enable MSR optimization",
+    "--randomx-1gb-pages — enable 1GB huge pages",
+    "--opencl — enable OpenCL backend",
+    "--cuda — enable CUDA backend",
+    "--http-host / --http-port — HTTP API binding",
+    "--http-access-token — API authentication token",
+    "--bench — run embedded benchmark",
+    "--stress — run continuous stress test",
+    "--donate-level — donation percentage (default 0 in MO fork)"
+  ]
+}

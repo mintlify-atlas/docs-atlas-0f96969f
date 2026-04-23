@@ -1,0 +1,153 @@
+---
+title: "OpenCL GPU backend for AMD cards: setup and options"
+description: "Enable and configure the OpenCL backend to mine with AMD GPUs, including platform selection, ADL health monitoring, and per-algorithm device settings."
+---
+
+The OpenCL backend lets you use AMD GPUs for mining alongside or instead of your CPU. It supports RandomX, all CryptoNight families, KawPow, and AstroBWT. The backend is disabled by default — you need to explicitly enable it in `config.json` or via the CLI.
+
+## Default configuration
+
+```json config.json
+{
+    "opencl": {
+        "enabled": false,
+        "cache": true,
+        "loader": null,
+        "platform": "AMD",
+        "adl": true,
+        "cn/0": false,
+        "cn-lite/0": false,
+        "panthera": false
+    }
+}
+```
+
+## Options
+
+<ParamField body="enabled" type="boolean" default="false">
+  Enable or disable the OpenCL backend. Set to `true` to activate GPU mining via OpenCL.
+</ParamField>
+
+<ParamField body="cache" type="boolean" default="true">
+  Cache compiled OpenCL kernels to disk. Subsequent launches skip the compilation step and start faster.
+</ParamField>
+
+<ParamField body="loader" type="string | null" default="null">
+  Path to a custom OpenCL shared library. The default `null` uses the system OpenCL loader. Set this if you have multiple OpenCL runtimes installed and need to select a specific one.
+
+  ```json
+  "loader": "/usr/lib/libOpenCL.so"
+  ```
+</ParamField>
+
+<ParamField body="platform" type="string" default="AMD">
+  OpenCL platform name or index. The default `"AMD"` selects the AMD platform automatically. Use `"NVIDIA"` or an integer index to target a different platform.
+</ParamField>
+
+<ParamField body="adl" type="boolean" default="true">
+  Enable ADL (AMD Display Library) health monitoring. When enabled, the miner reports GPU temperature, power draw, clock speeds, and fan RPM in the console and via the HTTP API. On Linux this uses the sysfs interface; on Windows it uses the ADL library.
+</ParamField>
+
+<ParamField body="cn/0" type="boolean" default="false">
+  Enable or disable CryptoNight variant 0 (`cn/0`) on the OpenCL backend. Disabled by default because the original CryptoNight is rarely mined on modern pools.
+</ParamField>
+
+<ParamField body="cn-lite/0" type="boolean" default="false">
+  Enable or disable CryptoNight-Lite variant 0 (`cn-lite/0`) on the OpenCL backend. Disabled by default.
+</ParamField>
+
+<ParamField body="panthera" type="boolean" default="false">
+  Enable or disable the Panthera algorithm on the OpenCL backend.
+</ParamField>
+
+## Enabling the OpenCL backend
+
+<Steps>
+  <Step title="Set enabled to true in config.json">
+    Open `config.json` and change `"enabled"` inside the `opencl` object to `true`.
+
+    ```json config.json
+    {
+        "opencl": {
+            "enabled": true,
+            "platform": "AMD",
+            "adl": true
+        }
+    }
+    ```
+  </Step>
+  <Step title="Run the miner">
+    Launch the miner normally. It will detect your AMD GPU and print OpenCL device information at startup.
+
+    ```bash
+    ./xmrig
+    ```
+  </Step>
+</Steps>
+
+Alternatively, pass `--opencl` on the command line to enable the backend without editing `config.json`:
+
+```bash
+./xmrig --opencl
+```
+
+## Device selection
+
+To mine on specific GPU devices only, use the `--opencl-devices` flag with a comma-separated list of device indices:
+
+```bash
+./xmrig --opencl --opencl-devices 0,1
+```
+
+Device indices are printed at startup when the OpenCL backend initializes.
+
+## Platform selection
+
+If you have multiple OpenCL platforms installed (for example, both AMD and Intel), specify the platform by name or index:
+
+```json config.json
+{
+    "opencl": {
+        "enabled": true,
+        "platform": "AMD"
+    }
+}
+```
+
+You can also use the platform index (`0`, `1`, …) instead of the name string.
+
+## ADL health monitoring
+
+When `adl` is `true`, the miner collects and displays health data for each GPU:
+
+- Temperature (°C)
+- Power consumption (W)
+- Core and memory clock speeds (MHz)
+- Fan speed (RPM and %)
+
+<Tabs>
+  <Tab title="Linux">
+    On Linux, health data is read from the kernel sysfs interface (`/sys/class/drm/`). No additional drivers or libraries are required beyond the standard AMD kernel module.
+  </Tab>
+  <Tab title="Windows">
+    On Windows, health data is collected via the ADL (AMD Display Library), which is bundled with the AMD driver package. No extra installation is required.
+  </Tab>
+</Tabs>
+
+To disable health monitoring, set `"adl": false` in `config.json` or pass `--no-adl` on the command line.
+
+## Supported algorithms
+
+| Algorithm family | Examples |
+|-----------------|---------|
+| RandomX | `rx/0`, `rx/wow`, `rx/arq`, `rx/sfx` |
+| CryptoNight | `cn/r`, `cn/2`, `cn/half`, `cn/fast`, `cn/rwz`, `cn/double` |
+| CryptoNight-Lite | `cn-lite/1` |
+| CryptoNight-Heavy | `cn-heavy/0`, `cn-heavy/xhv`, `cn-heavy/tube` |
+| CryptoNight-Pico | `cn-pico`, `cn-pico/tlo` |
+| KawPow | `kawpow` |
+| AstroBWT | `astrobwt` |
+
+<Note>
+  `cn/0` and `cn-lite/0` are disabled by default in the OpenCL config. Set them to `true` only if your pool requests those specific algorithm variants.
+</Note>

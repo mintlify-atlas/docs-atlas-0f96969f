@@ -1,0 +1,102 @@
+---
+title: "Benchmark and stress test MO-XMRig RandomX performance"
+description: "Run the built-in RandomX benchmark to measure CPU hash rate, verify hardware stability with a checksum, and stress test your rig indefinitely."
+---
+
+MO-XMRig ships with a built-in benchmark and stress test mode that lets you measure raw RandomX performance, verify hardware stability, and compare results across machines — all without configuring a pool or wallet.
+
+## Benchmark mode
+
+The benchmark runs a fixed number of RandomX hashes and prints how long they took. It does not require an internet connection.
+
+### Available commands
+
+```bash
+# Monero variant — 2 MB per thread (recommended for Zen2/Zen3)
+xmrig --bench=1M
+xmrig --bench=10M
+
+# Wownero variant — 1 MB per thread (better for Intel and 1st-gen Zen/Zen+)
+xmrig --bench=1M -a rx/wow
+xmrig --bench=10M -a rx/wow
+```
+
+The `1M` parameter runs one million hashes; `10M` runs ten million. A longer run gives a more accurate measurement and is more likely to expose intermittent hardware errors.
+
+### Choosing the right variant
+
+| Variant | Algorithm | Scratchpad | Best for |
+|---------|-----------|-----------|----------|
+| Default | `rx/0` (Monero) | 2 MB per thread | AMD Zen2, Zen3 |
+| `rx/wow` | RandomWOW (Wownero) | 1 MB per thread | Intel CPUs, 1st-gen Zen/Zen+ |
+
+### Hash checksum
+
+After all hashes are computed, MO-XMRig prints a checksum of the results:
+
+- **Green checksum** — all hashes matched; your hardware is stable.
+- **Red checksum** — a mismatch occurred during computation, indicating a hardware error (unstable RAM, CPU overclock, etc.).
+
+### Benchmark with a custom config
+
+You can benchmark using any configuration from your `config.json`. Start without command-line parameters, then add the `"benchmark"` field to your pool object, immediately after the `"url"` field:
+
+```json
+{
+    "pools": [
+        {
+            "url": "gulf.moneroocean.stream:10128",
+            "benchmark": "1M",
+            "user": "YOUR_WALLET_ADDRESS"
+        }
+    ]
+}
+```
+
+<Note>
+  The `"benchmark"` field accepts `"1M"` or `"10M"`. Your other config settings (thread count, huge pages, MSR) all apply, so this is a reliable way to replicate real-world mining conditions.
+</Note>
+
+### Submitting results online
+
+You can submit your benchmark result to [xmrig.com/benchmark](https://xmrig.com/benchmark) to compare with other hardware. Add the `--submit` flag to any benchmark command:
+
+```bash
+xmrig --bench=1M --submit
+xmrig --bench=10M --submit
+```
+
+The Windows scripts `benchmark_1M.cmd` and `benchmark_10M.cmd` already include `--submit` by default.
+
+## Stress test mode
+
+The stress test runs continuously without a fixed hash count. It connects to a real network job and mines indefinitely, making it useful for extended stability testing.
+
+<Warning>
+  Stress test mode requires an internet connection. It will run until you stop it manually with Ctrl+C.
+</Warning>
+
+```bash
+# Monero variant
+xmrig --stress
+
+# Wownero variant
+xmrig --stress -a rx/wow
+```
+
+## Getting the best benchmark results
+
+For accurate results that reflect real mining performance, you need huge pages and MSR mod active.
+
+<Tip>
+  Run MO-XMRig as administrator (root on Linux, elevated prompt on Windows) so that it can configure huge pages and MSR registers automatically.
+</Tip>
+
+Watch the startup log for these two lines:
+
+```
+Huge pages 100% 1G
+msr register values ... have been set successfully
+```
+
+If huge pages show less than 100%, or if the MSR line is missing, your benchmark result will be significantly lower than your hardware's potential. See the [huge pages](/optimization/hugepages) and [MSR mod](/optimization/msr) guides for setup instructions.

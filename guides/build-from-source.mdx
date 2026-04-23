@@ -1,0 +1,169 @@
+---
+title: "Build MO-XMRig from source on Linux, Windows, macOS"
+description: "Compile MO-XMRig yourself on Linux, Windows, or macOS using CMake, and customize the build with optional feature and algorithm flags."
+---
+
+Building from source lets you compile MO-XMRig for your exact platform, enable or disable specific algorithms and backends, and apply any local patches. The build system uses CMake and requires a C++17-capable compiler.
+
+## Dependencies
+
+| Dependency | Required | Notes |
+|------------|----------|-------|
+| CMake | Yes | 3.10 or later |
+| Git | Yes | For cloning the repository |
+| GCC / Clang / MSVC | Yes | C++17 support required |
+| libuv | Yes | Async I/O |
+| hwloc | Recommended | CPU topology; disabling limits auto-config |
+| OpenSSL | Optional | Required for TLS pool connections (`-DWITH_TLS=ON`) |
+
+## Clone the repository
+
+```bash
+git clone https://github.com/AevronLabs/MO-xmrig.git
+cd MO-xmrig
+```
+
+## Build steps
+
+<Tabs>
+  <Tab title="Linux">
+    Install dependencies (Debian / Ubuntu):
+
+    ```bash
+    sudo apt-get install -y git build-essential cmake \
+        libuv1-dev libssl-dev libhwloc-dev
+    ```
+
+    Then configure and build:
+
+    ```bash
+    mkdir build && cd build
+    cmake ..
+    make -j$(nproc)
+    ```
+
+    The compiled binary is `build/xmrig`.
+
+    **Static binary** (no shared library dependencies):
+
+    ```bash
+    cmake .. -DBUILD_STATIC=ON
+    make -j$(nproc)
+    ```
+
+    <Note>
+      For a fully static build on older distributions you may need to compile libuv, hwloc, and OpenSSL from source. Use the helper scripts in `scripts/` (`build.uv.sh`, `build.hwloc.sh`, `build.openssl3.sh`) and pass `-DXMRIG_DEPS=<path>` to CMake.
+    </Note>
+  </Tab>
+  <Tab title="Windows">
+    1. Install [Visual Studio](https://visualstudio.microsoft.com/) with the **Desktop development with C++** workload.
+    2. Install [CMake](https://cmake.org/download/) and add it to your PATH.
+    3. Download precompiled dependencies from [xmrig/xmrig-deps](https://github.com/xmrig/xmrig-deps) and extract them to a local path (e.g., `C:\xmrig-deps`).
+    4. Open a **Developer Command Prompt for VS** and run:
+
+    ```bash
+    mkdir build && cd build
+    cmake .. -DXMRIG_DEPS=C:\xmrig-deps
+    cmake --build . --config Release
+    ```
+
+    The compiled binary is `build\Release\xmrig.exe`.
+  </Tab>
+  <Tab title="macOS">
+    Install dependencies with Homebrew:
+
+    ```bash
+    brew install cmake libuv hwloc openssl
+    ```
+
+    Then configure and build:
+
+    ```bash
+    mkdir build && cd build
+    cmake .. -DOPENSSL_ROOT_DIR=$(brew --prefix openssl)
+    make -j$(sysctl -n hw.logicalcpu)
+    ```
+
+    The compiled binary is `build/xmrig`.
+  </Tab>
+</Tabs>
+
+## CMake options
+
+Pass any of these flags to `cmake ..` to customize your build.
+
+### Algorithm flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-DWITH_CN_LITE=OFF` | ON | Disable CryptoNight-Lite algorithms (`cn-lite/0`, `cn-lite/1`) |
+| `-DWITH_CN_HEAVY=OFF` | ON | Disable CryptoNight-Heavy algorithms (`cn-heavy/0`, `cn-heavy/xhv`, `cn-heavy/tube`) |
+| `-DWITH_CN_PICO=OFF` | ON | Disable CryptoNight-Pico algorithm (`cn-pico`) |
+| `-DWITH_RANDOMX=OFF` | ON | Disable RandomX algorithms (`rx/0`, `rx/wow`, `rx/loki`, etc.) |
+| `-DWITH_ARGON2=OFF` | ON | Disable Argon2 algorithms (`argon2/chukwa`, `argon2/wrkz`) |
+
+### Feature flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-DWITH_HWLOC=OFF` | ON | Disable hwloc CPU topology support (not recommended) |
+| `-DWITH_HTTP=OFF` | ON | Disable HTTP API and daemon (solo mining) support |
+| `-DWITH_TLS=OFF` | ON | Disable SSL/TLS support; removes OpenSSL dependency |
+| `-DWITH_ASM=OFF` | ON | Disable assembly optimizations for CryptoNight |
+| `-DWITH_OPENCL=OFF` | ON | Disable OpenCL (AMD GPU) backend |
+| `-DWITH_CUDA=OFF` | ON | Disable CUDA (NVIDIA GPU) backend |
+| `-DWITH_MSR=OFF` | ON | Disable MSR mod and 1st-gen Ryzen fix |
+| `-DWITH_SSE4_1=OFF` | ON | Disable SSE 4.1 for Blake2 (useful for ARM builds) |
+| `-DWITH_EMBEDDED_CONFIG=ON` | OFF | Embed a config file inside the binary |
+
+### Special build options
+
+| Flag | Description |
+|------|-------------|
+| `-DXMRIG_DEPS=<path>` | Path to precompiled [xmrig-deps](https://github.com/xmrig/xmrig-deps) |
+| `-DARM_TARGET=<7\|8>` | Override ARM target: `7` for ARMv7, `8` for ARMv8 |
+| `-DBUILD_STATIC=ON` | Build a fully static binary |
+| `-DUV_INCLUDE_DIR=<path>` | Custom path to libuv headers |
+| `-DUV_LIBRARY=<path>` | Custom path to libuv library |
+| `-DHWLOC_INCLUDE_DIR=<path>` | Custom path to hwloc headers |
+| `-DHWLOC_LIBRARY=<path>` | Custom path to hwloc library |
+| `-DOPENSSL_ROOT_DIR=<path>` | Custom path to OpenSSL installation |
+
+### Debug options
+
+| Flag | Description |
+|------|-------------|
+| `-DCMAKE_BUILD_TYPE=Debug` | Debug build (slow; use only to investigate crashes) |
+| `-DWITH_DEBUG_LOG=ON` | Enable debug log output (mostly network requests) |
+| `-DHWLOC_DEBUG=ON` | Enable hwloc debug helpers and log |
+
+## Example: minimal CPU-only build
+
+To build a small binary with only RandomX support and no GPU backends or TLS:
+
+```bash
+cmake .. \
+    -DWITH_OPENCL=OFF \
+    -DWITH_CUDA=OFF \
+    -DWITH_TLS=OFF \
+    -DWITH_CN_HEAVY=OFF \
+    -DWITH_CN_LITE=OFF \
+    -DWITH_ARGON2=OFF
+make -j$(nproc)
+```
+
+## Cross-compiling for ARM
+
+Use `-DARM_TARGET` to target a specific ARM architecture:
+
+```bash
+# ARMv8 (64-bit, e.g., Raspberry Pi 4 / Apple Silicon)
+cmake .. -DARM_TARGET=8
+
+# ARMv7 (32-bit)
+cmake .. -DARM_TARGET=7 -DWITH_SSE4_1=OFF
+```
+
+<Tip>
+  Automatic ARM detection works in most cases. Use `-DARM_TARGET` only when the detected value is incorrect.
+</Tip>

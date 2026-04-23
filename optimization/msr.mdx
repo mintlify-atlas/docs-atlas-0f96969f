@@ -1,0 +1,172 @@
+---
+title: "MSR register mod to boost RandomX hashrate up to 15%"
+description: "Apply the MSR mod to disable CPU hardware prefetchers and unlock up to 15% more RandomX hashrate on Intel, AMD Zen2, Zen3, and Zen4 systems."
+---
+
+Modern CPUs include hardware prefetchers that try to predict which memory addresses a program will need next and load them into cache ahead of time. For most workloads this is beneficial, but RandomX's memory access pattern is deliberately random, so the hardware prefetcher fetches the wrong cache lines and wastes memory bandwidth. Disabling the prefetchers via Model-Specific Registers (MSRs) lets RandomX control its own prefetching through the `scratchpad_prefetch_mode` option and eliminates that wasted bandwidth.
+
+The result is up to **15% more hashrate** on RandomX, depending on your CPU and system configuration.
+
+## Platform requirements
+
+<Tabs>
+  <Tab title="Linux">
+    MO-XMRig writes MSR values directly using the kernel's `msr` module.
+
+    **Kernel 5.8 and earlier** — the miner can write MSRs when run as root, or when the `msr` module is loaded.
+
+    **Kernel 5.9 and later** — userspace MSR writes are disabled by default. You must explicitly allow them before starting the miner:
+
+    ```bash
+    # If the msr module is already loaded:
+    echo on | sudo tee /sys/module/msr/parameters/allow_writes
+
+    # If the msr module is not yet loaded:
+    sudo modprobe msr allow_writes=on
+    ```
+
+    The `scripts/randomx_boost.sh` script (see below) handles this automatically and also applies the correct MSR values for your CPU family.
+
+    <Note>
+      You can run `randomx_boost.sh` once as root before starting the miner as a non-root user. The MSR values persist until the system reboots.
+    </Note>
+  </Tab>
+  <Tab title="Windows">
+    On Windows, MO-XMRig uses the **WinRing0** signed kernel driver (© 2007–2009 OpenLibSys.org) bundled in `bin/WinRing0/` to perform MSR writes. No additional tools are required.
+
+    You must run the miner as **Administrator** so it can install and start the WinRing0 driver service. The driver is removed cleanly when the miner exits.
+
+    <Warning>
+      If another application has already registered a WinRing0 service, the miner handles this gracefully since v5.4.0. You do not need to remove the existing service manually.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Config options
+
+Both options live in the `randomx` section of `config.json`:
+
+```json
+"randomx": {
+    "wrmsr": true,
+    "rdmsr": true
+}
+```
+
+| Option | Default | Effect |
+|--------|---------|--------|
+| `wrmsr` | `true` | Write MSR values on startup to disable hardware prefetchers |
+| `rdmsr` | `true` | Read original MSR values before writing; restore them on exit |
+
+Keep `rdmsr: true` unless you have a specific reason to skip restoration. Without it, the prefetchers remain disabled across any subsequent reboots until the kernel reloads defaults.
+
+### Command line equivalents
+
+```bash
+# Enable MSR writes (default)
+./xmrig --randomx-wrmsr
+
+# Disable MSR restore on exit
+./xmrig --randomx-no-rdmsr
+```
+
+## CPU-specific presets
+
+When `wrmsr` is `true`, MO-XMRig automatically selects the correct registers for your CPU. The presets match what `randomx_boost.sh` applies:
+
+<AccordionGroup>
+  <Accordion title="Intel">
+    Writes register `0x1a4` to disable all four prefetcher types simultaneously.
+
+    | Register | Value | Effect |
+    |----------|-------|--------|
+    | `0x1a4` | `0xf` | Disables hardware prefetcher, adjacent cacheline prefetch, DCU prefetcher, and DCU IP prefetcher |
+  </Accordion>
+  <Accordion title="AMD Zen1 / Zen2">
+    | Register | Value |
+    |----------|-------|
+    | `0xc0011020` | `0x0` |
+    | `0xc0011021` | `0x40` |
+    | `0xc0011022` | `0x1510000` |
+    | `0xc001102b` | `0x2000cc16` |
+  </Accordion>
+  <Accordion title="AMD Zen3">
+    | Register | Value |
+    |----------|-------|
+    | `0xc0011020` | `0x4480000000000` |
+    | `0xc0011021` | `0x1c000200000040` |
+    | `0xc0011022` | `0xc000000401570000` |
+    | `0xc001102b` | `0x2000cc10` |
+  </Accordion>
+  <Accordion title="AMD Zen4 / Zen5">
+    | Register | Value |
+    |----------|-------|
+    | `0xc0011020` | `0x4400000000000` |
+    | `0xc0011021` | `0x4000000000040` |
+    | `0xc0011022` | `0x8680000401570000` |
+    | `0xc001102b` | `0x2040cc10` |
+  </Accordion>
+</AccordionGroup>
+
+## Advanced: manual wrmsr values
+
+Instead of `true`, you can pass an array of `"register:value"` strings to apply exactly the registers you want. This was added in v5.4.0 and is useful for testing or for CPUs with non-standard requirements.
+
+**Intel example:**
+
+```json
+"wrmsr": ["0x1a4:0x6"]
+```
+
+**AMD Ryzen example** (with mask for safe partial write):
+
+```json
+"wrmsr": [
+    "0xc0011020:0x0",
+    "0xc0011021:0x40:0xffffffffffffffdf",
+    "0xc0011022:0x510000",
+    "0xc001102b:0x1808cc16"
+]
+```
+
+The optional third field `":mask"` is a bitmask; only the bits set in the mask are modified. This lets you change specific prefetcher bits without touching unrelated settings in the same register.
+
+## Using randomx_boost.sh (Linux)
+
+If you prefer not to run the miner as root, use the included script to apply MSR values before starting the miner as a regular user:
+
+```bash
+sudo ./scripts/randomx_boost.sh
+```
+
+The script:
+
+1. Loads the `msr` kernel module with `allow_writes=on` (handles both already-loaded and not-yet-loaded cases).
+2. Auto-detects your CPU family from `/proc/cpuinfo` (AMD Zen1/2, Zen3, Zen4/5, or Intel).
+3. Applies the correct `wrmsr` values for your CPU using the system `wrmsr` tool.
+
+<Note>
+  The `wrmsr` command-line tool must be installed. On Debian/Ubuntu: `sudo apt install msr-tools`. On Fedora/RHEL: `sudo dnf install msr-tools`.
+</Note>
+
+After running the script, start MO-XMRig as a normal user with `wrmsr: true` in the config. The miner will read the existing register values (`rdmsr`) and write the presets again on its own. Set `rdmsr: true` so the miner restores the original values when it exits.
+
+## Kernel 5.9+ note
+
+On Linux 5.9 and later, the kernel enforces that userspace MSR writes are opt-in. If you see a message like:
+
+```
+msr: write access denied
+```
+
+Run either:
+
+```bash
+echo on | sudo tee /sys/module/msr/parameters/allow_writes
+```
+
+or use `randomx_boost.sh` which handles this automatically.
+
+<Warning>
+  MSR writes require elevated privileges. On Linux, either run the miner as root or use `randomx_boost.sh` to apply values before starting as a non-root user. Skipping MSR mod leaves up to 15% hashrate on the table on Intel and AMD systems.
+</Warning>

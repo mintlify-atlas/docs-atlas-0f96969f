@@ -1,0 +1,186 @@
+---
+title: "Pool configuration, failover, and TLS setup in MO-XMRig"
+description: "Configure MO-XMRig pool connections, automatic failover, TLS encryption, SOCKS5 proxy, and daemon solo-mining mode using the pools array."
+---
+
+MO-XMRig connects to mining pools using the `pools` array in `config.json`. Each entry in the array is a pool object that describes a single connection endpoint. You can list multiple pools — the miner works through the list in order, automatically failing over to the next pool when a connection drops.
+
+## Pool object
+
+The default `config.json` ships with a single pool pointed at MoneroOcean:
+
+```json
+"pools": [
+    {
+        "algo": null,
+        "coin": null,
+        "url": "gulf.moneroocean.stream:10128",
+        "user": "YOUR_WALLET_ADDRESS",
+        "pass": "x",
+        "rig-id": null,
+        "nicehash": false,
+        "keepalive": true,
+        "enabled": true,
+        "tls": false,
+        "tls-fingerprint": null,
+        "daemon": false,
+        "socks5": null,
+        "self-select": null,
+        "submit-to-origin": false
+    }
+]
+```
+
+## Pool fields
+
+<ParamField body="url" type="string" required>
+  Pool address in `host:port` format. MoneroOcean's default stratum endpoint is `gulf.moneroocean.stream:10128`. For TLS, use port `10443`.
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  Your wallet address. MoneroOcean uses the full Monero wallet address here. Some pools support `address.workerName` notation.
+</ParamField>
+
+<ParamField body="pass" type="string" default="x">
+  Pool password. MoneroOcean and most modern pools accept any string. The default `x` is conventional.
+</ParamField>
+
+<ParamField body="algo" type="string | null" default="null">
+  Mining algorithm to use for this pool (e.g., `"rx/0"`, `"cn/r"`). Set to `null` to let the pool negotiate the algorithm automatically. See [Algorithms](/configuration/algorithms) for the full list.
+</ParamField>
+
+<ParamField body="coin" type="string | null" default="null">
+  Coin shortcut that maps to the correct algorithm automatically, even across hard forks. Useful with pools that do not support algorithm negotiation. See [Algorithms](/configuration/algorithms#coin-shortcuts) for valid values.
+</ParamField>
+
+<ParamField body="rig-id" type="string | null" default="null">
+  Rig identifier sent to the pool. Appears in the pool dashboard alongside your worker. `null` omits the field.
+</ParamField>
+
+<ParamField body="nicehash" type="boolean" default="false">
+  Enable NiceHash compatibility mode. When `true`, the miner respects fixed difficulties assigned by the NiceHash stratum protocol.
+</ParamField>
+
+<ParamField body="keepalive" type="boolean" default="true">
+  Send periodic keepalive pings to prevent the pool from closing idle connections. Recommended for most pools; leave `true` unless your pool explicitly asks you to disable it.
+</ParamField>
+
+<ParamField body="enabled" type="boolean" default="true">
+  Include this pool in the active list. Set to `false` to temporarily disable a pool without removing it from the config.
+</ParamField>
+
+<ParamField body="tls" type="boolean" default="false">
+  Encrypt the stratum connection with TLS. Requires the pool to support TLS on the chosen port (MoneroOcean: port `10443`).
+</ParamField>
+
+<ParamField body="tls-fingerprint" type="string | null" default="null">
+  Expected SHA-256 fingerprint of the pool's TLS certificate. When set, the miner refuses to connect if the certificate fingerprint does not match — protecting against man-in-the-middle attacks. `null` skips fingerprint pinning.
+</ParamField>
+
+<ParamField body="daemon" type="boolean" default="false">
+  Connect directly to a Monero node (`monerod`) instead of a stratum pool. Enable this for solo mining. See [Solo mining](/guides/solo-mining) for the full setup guide.
+</ParamField>
+
+<ParamField body="socks5" type="string | null" default="null">
+  Route the pool connection through a SOCKS5 proxy in `host:port` format (e.g., `"127.0.0.1:9050"` for Tor). `null` connects directly.
+</ParamField>
+
+<ParamField body="self-select" type="string | null" default="null">
+  URL of a Monero daemon to use for block template selection when mining through a pool that supports the `--self-select` extension. `null` disables self-selection.
+</ParamField>
+
+<ParamField body="submit-to-origin" type="boolean" default="false">
+  When using `self-select`, also submit found shares directly to the daemon instead of only to the pool.
+</ParamField>
+
+## Failover with multiple pools
+
+List pools in priority order. MO-XMRig connects to the first enabled pool and moves to the next one only when the current connection fails. It automatically retries the primary pool in the background and reconnects when it becomes available again.
+
+```json
+"pools": [
+    {
+        "url": "gulf.moneroocean.stream:10128",
+        "user": "YOUR_WALLET_ADDRESS",
+        "pass": "x",
+        "keepalive": true,
+        "enabled": true
+    },
+    {
+        "url": "gulf.moneroocean.stream:10128",
+        "user": "YOUR_WALLET_ADDRESS",
+        "pass": "x",
+        "tls": true,
+        "keepalive": true,
+        "enabled": true
+    }
+],
+"retries": 5,
+"retry-pause": 5
+```
+
+<Note>
+`retries` and `retry-pause` are top-level config keys, not per-pool settings. The miner attempts each pool `retries` times before moving to the next one, waiting `retry-pause` seconds between attempts.
+</Note>
+
+## TLS connections
+
+MoneroOcean supports TLS on port `10443`. Enable it by setting `"tls": true` and updating the port:
+
+```json
+{
+    "url": "gulf.moneroocean.stream:10443",
+    "user": "YOUR_WALLET_ADDRESS",
+    "pass": "x",
+    "tls": true,
+    "tls-fingerprint": null
+}
+```
+
+To add certificate pinning, obtain the pool's TLS certificate fingerprint and set `tls-fingerprint`:
+
+```json
+{
+    "url": "gulf.moneroocean.stream:10443",
+    "user": "YOUR_WALLET_ADDRESS",
+    "pass": "x",
+    "tls": true,
+    "tls-fingerprint": "a1b2c3d4e5f6..."
+}
+```
+
+<Warning>
+If `tls-fingerprint` is set and the pool's certificate changes (e.g., after renewal), the miner will refuse to connect until you update the fingerprint or clear it.
+</Warning>
+
+## SOCKS5 proxy (Tor)
+
+Route your pool connection through a SOCKS5 proxy by setting the `socks5` field. This works with Tor and other SOCKS5 proxies:
+
+```json
+{
+    "url": "gulf.moneroocean.stream:10128",
+    "user": "YOUR_WALLET_ADDRESS",
+    "pass": "x",
+    "socks5": "127.0.0.1:9050"
+}
+```
+
+<Tip>
+When using Tor, consider also setting `"tls": true` on port `10443` so your shares are encrypted end-to-end regardless of the exit node.
+</Tip>
+
+## Daemon (solo mining)
+
+Set `"daemon": true` to connect directly to a `monerod` node instead of a pool. The miner fetches block templates from the node and submits solved blocks directly to the network.
+
+```json
+{
+    "url": "127.0.0.1:18081",
+    "user": "YOUR_WALLET_ADDRESS",
+    "pass": "x",
+    "daemon": true
+}
+```
+
+See the [Solo mining guide](/guides/solo-mining) for step-by-step instructions on setting up `monerod` alongside MO-XMRig.

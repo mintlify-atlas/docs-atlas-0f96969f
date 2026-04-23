@@ -1,0 +1,269 @@
+---
+title: "CPU mining backend configuration and thread profiles"
+description: "Configure CPU threads, huge pages, ASM optimizations, and per-algorithm thread profiles to get the most hashrate from your processor."
+---
+
+The CPU backend is enabled by default and supports x86/x64, ARMv7/ARMv8, and RISC-V architectures. All CPU-related settings live inside the `cpu` object in `config.json`. You can define multiple thread profiles and switch between them per algorithm without restarting the miner.
+
+## Default configuration
+
+```json config.json
+{
+    "cpu": {
+        "enabled": true,
+        "huge-pages": true,
+        "huge-pages-jit": false,
+        "hw-aes": null,
+        "priority": null,
+        "memory-pool": true,
+        "yield": true,
+        "max-threads-hint": 100,
+        "asm": true,
+        "argon2-impl": null,
+        "cn/0": false,
+        "cn-lite/0": false
+    }
+}
+```
+
+## Options
+
+<ParamField body="enabled" type="boolean" default="true">
+  Enable or disable the CPU backend entirely. Set to `false` to run GPU-only.
+</ParamField>
+
+<ParamField body="huge-pages" type="boolean" default="true">
+  Enable huge pages support. Huge pages reduce TLB pressure and improve RandomX hashrate significantly. Requires OS-level configuration on Linux — see the [huge pages guide](/optimization/hugepages).
+</ParamField>
+
+<ParamField body="huge-pages-jit" type="boolean" default="false">
+  Enable huge pages for RandomX JIT-compiled code. Gives a small boost on Ryzen CPUs but may produce unstable hashrate between launches. Use with caution.
+</ParamField>
+
+<ParamField body="hw-aes" type="boolean | null" default="null">
+  Force-enable (`true`) or force-disable (`false`) hardware AES. The default `null` lets the miner auto-detect. Only change this if auto-detection fails. Forcing `true` on hardware without AES support will crash the miner.
+</ParamField>
+
+<ParamField body="priority" type="integer | null" default="null">
+  Thread scheduling priority from `1` (lowest) to `5` (highest). The default `null` leaves thread priority unchanged. Setting a value above `2` may make your system unresponsive.
+</ParamField>
+
+<ParamField body="memory-pool" type="boolean | integer" default="true">
+  Use a continuous, persistent memory block for mining threads. Helps preserve huge-page allocations across algorithm switches that occur after 2–3 days of mining. Set to `true`, `false`, or an explicit count of 2 MB huge pages.
+</ParamField>
+
+<ParamField body="yield" type="boolean" default="true">
+  Set to `true` to favor system responsiveness and stability. Set to `false` to squeeze out maximum hashrate at the cost of system responsiveness.
+</ParamField>
+
+<ParamField body="max-threads-hint" type="integer" default="100">
+  A percentage hint for automatic thread-count configuration. This is an autoconfiguration hint only — it has no effect if you have already defined thread profiles in `config.json`. See the [max-threads-hint details](#max-threads-hint) section below.
+</ParamField>
+
+<ParamField body="asm" type="boolean | string" default="true">
+  Enable or configure hand-optimized ASM routines. Accepted values: `true` (auto-detect), `false` (disable), `"intel"`, `"ryzen"`, `"bulldozer"`.
+</ParamField>
+
+<ParamField body="argon2-impl" type="string | null" default="null">
+  Override the automatically selected Argon2 implementation. Primarily a debugging option. Accepted values: `null` (autodetect), `"x86_64"`, `"SSE2"`, `"SSSE3"`, `"XOP"`, `"AVX2"`, `"AVX-512F"`. Selecting an implementation your CPU does not support will crash the miner.
+</ParamField>
+
+<ParamField body="astrobwt-max-size" type="integer" default="550">
+  AstroBWT: skip hashes whose stage-2 size exceeds this threshold. Valid range: `400`–`1200`. The optimal value depends on your CPU.
+</ParamField>
+
+<ParamField body="astrobwt-avx2" type="boolean">
+  AstroBWT: use the AVX2 code path. Faster on some CPUs, slower on others — benchmark to decide.
+</ParamField>
+
+## Thread profiles
+
+The `cpu` object can contain one or more named profiles alongside the standard options above. Each profile key is an algorithm name (e.g. `"rx/wow"`, `"cn"`) or the special wildcard `"*"`. When the pool requests an algorithm, the miner picks the most specific matching profile.
+
+Profile selection priority:
+
+1. Exact algorithm match, e.g. `"cn/r"`
+2. Algorithm family fallback: `cn`, `cn-lite`, `cn-heavy`, `rx`
+3. Wildcard `"*"` for any unmatched algorithm
+4. A string value to alias one profile to another
+5. `false` to explicitly disable an algorithm
+
+### Thread definition formats
+
+You can define threads in three formats depending on the algorithm family.
+
+<Tabs>
+  <Tab title="Array format">
+    Use this for CryptoNight algorithms where intensity and affinity both matter.
+
+    ```json
+    "cn": [
+        [1, 0],
+        [1, 2]
+    ]
+    ```
+
+    Each element is `[intensity, affinity]`. Intensity (historically `low_power_mode`) ranges from `1` to `5`. Affinity is the logical CPU core index; `-1` means no affinity pinning.
+  </Tab>
+  <Tab title="Short array format">
+    Use this for RandomX variants and cryptonight-gpu, where intensity is always 1.
+
+    ```json
+    "rx/wow": [-1, -1, -1, -1]
+    ```
+
+    Each number is the CPU affinity for one thread. `-1` means no affinity pinning. The length of the array sets the thread count.
+  </Tab>
+  <Tab title="Short object format">
+    A compact format that works for any algorithm.
+
+    ```json
+    "cn-pico": {
+        "intensity": 2,
+        "threads": 8,
+        "affinity": -1
+    }
+    ```
+
+    All threads share the same intensity and affinity setting.
+  </Tab>
+</Tabs>
+
+### Full profile example
+
+The example below shows all major profile features in one config block:
+
+```json config.json
+{
+    "cpu": {
+        "enabled": true,
+        "huge-pages": true,
+        "hw-aes": null,
+        "priority": null,
+        "asm": true,
+
+        "rx/wow": [-1, -1, -1, -1],
+
+        "cn": [
+            [1, 0],
+            [1, 2]
+        ],
+
+        "cn-lite": [
+            [2, 0],
+            [2, 2]
+        ],
+
+        "cn-pico": {
+            "intensity": 2,
+            "threads": 8,
+            "affinity": -1
+        },
+
+        "custom-profile": [0, 2],
+
+        "*": [-1],
+
+        "cn/r": "custom-profile",
+
+        "cn/0": false
+    }
+}
+```
+
+- `"rx/wow"` — exact match for `rx/wow`, four threads with no CPU affinity
+- `"cn"` — fallback for all `cn/*` algorithms, two threads pinned to cores 0 and 2
+- `"cn-lite"` — fallback for `cn-lite/*`, two double-intensity threads
+- `"cn-pico"` — short object format with 8 threads at intensity 2
+- `"custom-profile"` — a named profile you can alias from any algorithm key
+- `"*"` — catches any algorithm not handled by another profile
+- `"cn/r"` — exact match, aliased to `custom-profile`
+- `"cn/0"` — exact match, disabled
+
+## RandomX options
+
+RandomX settings live in their own top-level `randomx` object in `config.json`, not inside `cpu`.
+
+```json config.json
+{
+    "randomx": {
+        "init": -1,
+        "init-avx2": 0,
+        "mode": "auto",
+        "1gb-pages": false,
+        "rdmsr": true,
+        "wrmsr": true,
+        "cache_qos": false,
+        "numa": true,
+        "scratchpad_prefetch_mode": 1
+    }
+}
+```
+
+<ParamField body="init" type="integer" default="-1">
+  Number of threads used to initialize the RandomX dataset. `-1` auto-detects; any positive integer sets an explicit count.
+</ParamField>
+
+<ParamField body="init-avx2" type="integer" default="0">
+  Use AVX2 for dataset initialization. `0` = disabled, `1` = always enabled on supported CPUs, `-1` = auto-detect.
+</ParamField>
+
+<ParamField body="mode" type="string" default="auto">
+  RandomX mining mode. `"auto"` picks based on available memory. `"fast"` uses 2 GB and gives maximum hashrate. `"light"` uses 256 MB but hashes slower.
+</ParamField>
+
+<ParamField body="1gb-pages" type="boolean" default="false">
+  Use 1 GB hugepages for the RandomX dataset (Linux only). Gives a 1–3% hashrate improvement.
+</ParamField>
+
+<ParamField body="wrmsr" type="boolean" default="true">
+  Apply MSR register tweaks for up to 15% hashrate improvement. Requires root/Administrator. On Linux kernels 5.9 and later, set `msr.allow_writes=on`. See the [MSR guide](/optimization/msr).
+</ParamField>
+
+<ParamField body="rdmsr" type="boolean" default="true">
+  Restore MSR register values to their original state on exit. Used together with `wrmsr`.
+</ParamField>
+
+<ParamField body="cache_qos" type="boolean" default="false">
+  Enable CPU cache QoS to stabilize hashrate when you are not using all cores for mining.
+</ParamField>
+
+<ParamField body="numa" type="boolean" default="true">
+  Enable NUMA-aware memory allocation. Improves hashrate on multi-socket servers and Ryzen Threadripper 1xxx/2xxx systems.
+</ParamField>
+
+<ParamField body="scratchpad_prefetch_mode" type="integer" default="1">
+  Prefetch instruction used inside the RandomX loop. `0` = off, `1` = `prefetcht0` (fastest on most CPUs), `2` = `prefetchnta` (slightly faster on Coffee Lake), `3` = `mov`.
+</ParamField>
+
+## max-threads-hint
+
+<Note>
+  `max-threads-hint` is a hint for automatic configuration only. It has no effect if you have already manually defined thread profiles.
+</Note>
+
+`max-threads-hint` controls how many CPU threads the autoconfig generates, expressed as a percentage of available logical cores. Because the miner can only add or remove whole threads, the actual CPU usage is rounded to the nearest discrete step.
+
+| Cores | Possible values |
+|-------|-----------------|
+| 1     | 100% only       |
+| 2     | 50%, 100%       |
+| 4     | 25%, 50%, 75%, 100% |
+| 8     | 12.5%, 25%, … 100% |
+
+To prevent the miner from regenerating its config on the next launch (which would overwrite your manual profiles), set `"autosave": false` in `config.json`.
+
+```json config.json
+{
+    "autosave": false,
+    "cpu": {
+        "max-threads-hint": 75
+    }
+}
+```
+
+Use the `--cpu-max-threads-hint` CLI flag to set this at startup without editing `config.json`:
+
+```bash
+./xmrig --cpu-max-threads-hint 75
+```

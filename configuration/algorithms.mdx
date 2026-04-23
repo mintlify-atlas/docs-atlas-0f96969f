@@ -1,0 +1,138 @@
+---
+title: "Mining algorithms supported by MO-XMRig: full list"
+description: "Full list of algorithms supported by MO-XMRig, how to specify them per pool, coin shortcuts, GPU-only and CPU-only notes, and the v3 migration change."
+---
+
+MO-XMRig supports a wide range of proof-of-work algorithms. The miner automatically benchmarks each algorithm and switches between them to maximize your profitability on MoneroOcean — but you can also pin a specific algorithm when your pool or use case requires it.
+
+## Supported algorithms
+
+| Name | Memory | Since | Description | Notes |
+|------|--------|-------|-------------|-------|
+| `kawpow` | — | 6.0.0+ | KawPow (Ravencoin) | GPU only |
+| `astrobwt` | 20 MB | 5.8.0+ | AstroBWT (Dero) | |
+| `cn-pico/tlo` | 256 KB | 5.5.0+ | CryptoNight-Pico (Talleo) | |
+| `rx/sfx` | 2 MB | 5.4.0+ | RandomSFX — RandomX variant for Safex | |
+| `rx/arq` | 256 KB | 4.3.0+ | RandomARQ — RandomX variant for ArQmA | |
+| `rx/0` | 2 MB | 3.2.0+ | RandomX (Monero) | |
+| `argon2/chukwa` | 512 KB | 3.1.0+ | Argon2id (Chukwa) | CPU only |
+| `argon2/wrkz` | 256 KB | 3.1.0+ | Argon2id (WRKZ) | CPU only |
+| `rx/wow` | 1 MB | 3.0.0+ | RandomWOW — RandomX variant for Wownero | |
+| `rx/loki` | 2 MB | 3.0.0+ | RandomXL — RandomX variant for Loki | |
+| `cn/fast` | 2 MB | 3.0.0+ | CryptoNight variant 1, half iterations | |
+| `cn/rwz` | 2 MB | 2.14.0+ | CryptoNight variant 2, ¾ iterations, reversed shuffle | |
+| `cn/zls` | 2 MB | 2.14.0+ | CryptoNight variant 2, ¾ iterations | |
+| `cn/double` | 2 MB | 2.14.0+ | CryptoNight variant 2, double iterations | |
+| `cn/r` | 2 MB | 2.13.0+ | CryptoNightR — Monero variant 4 | |
+| `cn-pico` | 256 KB | 2.10.0+ | CryptoNight-Pico | |
+| `cn/half` | 2 MB | 2.9.0+ | CryptoNight variant 2, half iterations | |
+| `cn/2` | 2 MB | 2.8.0+ | CryptoNight variant 2 | |
+| `cn/xao` | 2 MB | 2.6.4+ | CryptoNight variant 0 (modified) | |
+| `cn/rto` | 2 MB | 2.6.4+ | CryptoNight variant 1 (modified) | |
+| `cn-heavy/tube` | 4 MB | 2.6.4+ | CryptoNight-Heavy (modified) | |
+| `cn-heavy/xhv` | 4 MB | 2.6.3+ | CryptoNight-Heavy (modified) | |
+| `cn-heavy/0` | 4 MB | 2.6.0+ | CryptoNight-Heavy | |
+| `cn/1` | 2 MB | 2.5.0+ | CryptoNight variant 1 | |
+| `cn-lite/1` | 1 MB | 2.5.0+ | CryptoNight-Lite variant 1 | |
+| `cn-lite/0` | 1 MB | 0.8.0+ | CryptoNight-Lite variant 0 | |
+| `cn/0` | 2 MB | 0.5.0+ | CryptoNight (original) | |
+
+## GPU-only and CPU-only algorithms
+
+<Note>
+`kawpow` requires a GPU and will not run on the CPU backend.
+
+The `argon2/chukwa` and `argon2/wrkz` algorithms run on the CPU backend only and are not supported by the OpenCL or CUDA backends.
+</Note>
+
+## How to specify an algorithm
+
+You have three ways to tell MO-XMRig which algorithm to use for a pool:
+
+<Steps>
+  <Step title="Pool negotiation (recommended)">
+    Leave both `algo` and `coin` set to `null`. The pool sends the algorithm as part of the stratum handshake. This is the default for MoneroOcean and any pool that supports [algorithm negotiation](https://xmrig.com/docs/extensions/algorithm-negotiation).
+
+    ```json
+    {
+        "url": "gulf.moneroocean.stream:10128",
+        "user": "YOUR_WALLET_ADDRESS",
+        "pass": "x",
+        "algo": null,
+        "coin": null
+    }
+    ```
+  </Step>
+
+  <Step title="Coin shortcut">
+    Set `coin` to a coin name. The miner resolves the correct algorithm for that coin — and follows it automatically through hard forks — without you needing to update the config.
+
+    ```json
+    {
+        "url": "pool.example.com:3333",
+        "user": "YOUR_WALLET_ADDRESS",
+        "pass": "x",
+        "coin": "monero"
+    }
+    ```
+
+    Valid `coin` values include:
+
+    | Coin value | Resolves to |
+    |------------|-------------|
+    | `monero` | `rx/0` |
+    | `arqma` | `rx/arq` |
+    | `dero` | `astrobwt` |
+    | `keva` | `rx/keva` |
+  </Step>
+
+  <Step title="Explicit algorithm name">
+    Set `algo` to the exact algorithm string. This is a fixed override — the miner uses that algorithm regardless of what the pool requests.
+
+    ```json
+    {
+        "url": "pool.example.com:3333",
+        "user": "YOUR_WALLET_ADDRESS",
+        "pass": "x",
+        "algo": "rx/0",
+        "coin": null
+    }
+    ```
+  </Step>
+</Steps>
+
+## Migration note from v3
+
+Before version 3, there was a single global `algo` option and pools used a `variant` option to select sub-variants. Both of those were removed in v3. Since v3, the algorithm is specified **per pool** using the `algo` field on each pool object (or left as `null` for negotiation). If you are migrating an old config, remove the top-level `algo` key and any per-pool `variant` keys, and replace them with the appropriate per-pool `algo` value.
+
+<Warning>
+The top-level `algo` option no longer exists. Placing `algo` outside the `pools` array has no effect.
+</Warning>
+
+### Before (pre-v3)
+
+```json
+{
+    "algo": "cn/r",
+    "pools": [
+        {
+            "url": "pool.example.com:3333",
+            "variant": 4
+        }
+    ]
+}
+```
+
+### After (v3+)
+
+```json
+{
+    "pools": [
+        {
+            "url": "pool.example.com:3333",
+            "algo": "cn/r",
+            "coin": null
+        }
+    ]
+}
+```
